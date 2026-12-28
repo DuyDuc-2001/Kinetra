@@ -1,17 +1,22 @@
 # Trạng thái triển khai — 28/12/2026
 
-**Cập nhật đang chờ build:** đã bổ sung mã MapLibre/OpenFreeMap và sửa Pause/GPS đứng yên, nhưng chưa biên dịch/chạy test theo yêu cầu người dùng. Đọc [PENDING_CHANGES.md](PENDING_CHANGES.md) trước các kết quả build cũ bên dưới. Push mã không tự chạy CI.
+**Trạng thái mã mới nhất:** đã nối nguồn M3 và M5b/M5c: Camera/Calendar ảnh, Story Editor ảnh/video, chia sẻ nhiều tệp, widget và recap tuần/tháng. Bám HTML gốc. **M3/M5 đã build debug thành công; chưa chạy test/lint hoặc thử trên máy. Sửa popup quyền lần mở đầu được làm sau build, chưa compile/build lại.** Xem [SHARING_WIDGET_RECAP.md](SHARING_WIDGET_RECAP.md), [M3_CAMERA_CALENDAR.md](M3_CAMERA_CALENDAR.md) và [PENDING_CHANGES.md](PENDING_CHANGES.md). [BUILD_REPORT.md](BUILD_REPORT.md) phân biệt lần build M3/M5 mới với kết quả 19 Rust + 6 JVM của APK cũ.
 
-Theo `Kinetra_Plan.md` v1.3. Đây là đợt triển khai nền tảng M0 → M1 → M2, chưa phải toàn bộ V1.
+Theo `Kinetra_Plan.md` v1.3. Đã triển khai nền tảng M0 → M1 → M2 và một phần M2b/M4, đã bổ sung nguồn M3/M5b/M5c, chưa phải toàn bộ V1.
 
 ## Kết quả theo mốc
 
 | Mốc | Đã triển khai | Giới hạn nghiệm thu |
 |---|---|---|
 | M0 | Cargo workspace; Android Kotlin/Compose; UniFFI sinh binding; build Rust host + ARM64/x86_64; Gradle wrapper có checksum; CI; fixture và replay; build APK debug/release | Test Kotlin → Rust chạy trên JVM host. APK bài thử Android đã build; chưa thực thi trên điện thoại/emulator |
-| M1 | Một phiên hoạt động/người dùng; lệnh idempotent; pause thủ công/auto pause; GPS quality độc lập; lọc tọa độ/sai số/tốc độ bất thường; khoảng mất tín hiệu; pace/tốc độ/kcal ước tính; split từng km; nguồn GPS có device ID, boot ID và sequence | 14 test host đạt. Chưa có trace thực địa, hiệu chỉnh bộ lọc trên cua/hầm, bộ lọc độ cao hoặc lap thủ công |
+| M1 | Một phiên hoạt động/người dùng; lệnh idempotent; pause thủ công/auto pause; GPS quality độc lập; lọc tọa độ/sai số/tốc độ bất thường; khoảng mất tín hiệu; pace/tốc độ/kcal ước tính; split từng km; nguồn GPS có device ID, boot ID và sequence; tách active time và chặn tuyến đứng yên | 19 test Rust đạt. Chưa có trace thực địa, hiệu chỉnh bộ lọc trên cua/hầm, bộ lọc độ cao hoặc lap thủ công |
 | M2 | Foreground service location; đếm ngược; GPS Android; snapshot dùng chung UI/notification; SQLite WAL + checkpoint; recovery sau chết tiến trình/reboot; xác nhận lưu/bỏ; Home, Record, tổng kết, lịch sử, thống kê cơ bản; sáng/tối; logo gốc | Chưa nghiệm thu ghi liên tục khi tắt màn hình/mất mạng trên thiết bị, HyperOS, pin/PSS, font lớn và TalkBack |
 | M2b | Notification thu gọn/mở rộng; Pause/Resume gắn session ID; chặn stale action; Finish mở Activity xác nhận; chế độ riêng tư; không đưa tọa độ/ảnh/tuyến lên màn hình khóa | Chưa thử khóa thật, từ chối/ẩn notification, thu hồi quyền khi đang ghi hoặc lệnh trùng từ OS |
+| M3 | Nguồn CameraX chụp/quay, camera trước/sau, zoom/flash theo thiết bị; metadata core schema v4; Calendar ảnh theo HTML; album, cover, ghi chú, marker media trên ảnh tuyến; trial cục bộ | Đã biên dịch debug; chưa test/thiết bị. 8 test Rust và 4 test JVM mới đã viết nhưng chưa chạy. Quyền trả phí/backend còn ở mốc sau; Story đã có nguồn M5b chưa build |
+| M4 | MapLibre/OpenFreeMap online, sáng/tối, overlay tuyến, marker, kéo/zoom, về tuyến, attribution và fallback khi tải lỗi | Chưa có nhận diện vùng, popup buổi thứ hai, tải offline hoặc quản lý dung lượng; cần kiểm tra renderer/mạng trên thiết bị |
+| M5 | Có thống kê cơ bản và mục tiêu km tuần lưu cục bộ | Đã có trial cục bộ phục vụ M3 nhưng chưa build; chưa có entitlement server/Paid, đăng nhập, giao dịch, Family, audio coach, bài tập hoặc phân tích nâng cao |
+| M5b/M5c | Nguồn Story ảnh/video, layout dùng chung preview/export, chia sẻ qua FileProvider, worker nền có tiến độ/hủy, widget 7 ngày, recap nhiều trang/hai nguồn nền | Đã build debug; chưa test/thiết bị. Thêm 8 test Rust và 8 test JVM chưa chạy. Cần kiểm tra codec/âm thanh/hướng, Sharesheet/SAF, launcher widget, TTL và hiệu năng |
+| M6 | Có APK debug và các báo cáo phát triển | Chưa nghiệm thu hiệu năng/pin/GPS thực địa, pháp lý/store, ký release hoặc phát hành |
 
 M0–M2 có mã chạy và APK build được, nhưng các mốc có điều kiện nghiệm thu thiết bị chưa được đánh dấu hoàn tất.
 
@@ -20,9 +25,9 @@ M0–M2 có mã chạy và APK build được, nhưng các mốc có điều ki�
 - Giữ nguyên các tài liệu/HTML gốc và hai SVG được cung cấp. Đã mở prototype bằng Firefox headless để đối chiếu hình ảnh.
 - Chuyển đường vector và ellipse của logo sang VectorDrawable, giữ tỷ lệ. Wordmark navy đặt trên nền trắng trong cả hai theme; icon/notification dùng biểu tượng trắng.
 - Compose native, không WebView. UI đã được sửa theo prototype: font Be Vietnam Pro gốc, Lucide, các token màu/khoảng cách/bo góc, Home có hero xanh + nhịp tập luyện + thẻ tuyến, thanh tab với nút Ghi nổi, Live Tracking toàn màn hình và panel nổi. Đi bộ không hiện tốc độ tức thời; tổng kết không hiện tốc độ tức thời.
-- Bản đồ hiện là nền đơn giản với polyline GPS thật, chưa có nền đường phố. GPS hoạt động độc lập với mạng/bản đồ; không dùng SVG bản đồ mô phỏng của HTML.
+- Bản đồ đường phố dùng MapLibre/OpenFreeMap, có overlay GPS thật và attribution; khi tải lỗi giữ chế độ xem tuyến. GPS hoạt động độc lập với mạng/bản đồ; chưa tải vùng offline, không dùng SVG bản đồ mô phỏng của HTML.
 - Font và icon từ HTML được nhập kèm nguyên văn giấy phép OFL/ISC; xem `ASSET_REGISTRY.md`. Không đưa ảnh/video hoặc số liệu/tuyến giả từ HTML vào release. Fixture chỉ nằm trong `tests/fixtures` và `src/debug`; test Android nằm ngoài source set release.
-- Calendar media/camera/Premium/Story/Recap/widget chưa triển khai; tab Lịch có lưới ngày công khai và giới thiệu tính năng, chưa mở nhật ký/ảnh riêng tư. Màn app chính không hiển thị dữ liệu giả.
+- Camera và Calendar media đã có nguồn M3 theo HTML, chưa build. Free thấy lưới ngày công khai và giới thiệu; Trial mở lịch/album có gate core. Story/Recap/widget đã có nguồn M5b/M5c chưa build; Premium/Paid còn chưa có. Không hiển thị dữ liệu giả trong app chính.
 - Đã render 14 ảnh Compose bằng Robolectric/Roborazzi tại 360/412 dp, sáng/tối và đối chiếu trực quan các màn chính. Đã sửa icon polygon/polyline bị mất, số thời gian bị cắt và màu nút trên bản đồ khi dùng theme tối. Ảnh đối chiếu và các chỗ còn khác mẫu: [UI_ALIGNMENT.md](UI_ALIGNMENT.md).
 
 ## File đã thêm/thay đổi
@@ -38,7 +43,7 @@ Các đường dẫn Kotlin trong bảng nằm dưới `android/app/src/main/jav
 
 ## Lưu trữ và khôi phục
 
-Schema SQLite v2 là bước đầu: `activities` chứa checkpoint JSON và trạng thái/lịch sử, `commands` lưu khóa chống lệnh trùng, `gps_points` chứa polyline và mẫu GPS hợp lệ gốc. Mỗi giao dịch ghi checkpoint cùng điểm tuyến. Index giới hạn một phiên active trên mỗi user ID. Chưa tách đủ các bảng analytics/media/maps/entitlements của V1.
+Schema SQLite v5 mở rộng v3/v4: `activities` chứa checkpoint JSON và trạng thái/lịch sử, `commands` lưu khóa chống lệnh trùng, `gps_points` chứa polyline và mẫu GPS hợp lệ gốc. Có counter active time riêng; checkpoint cũ không biết counter này giữ null. Mỗi giao dịch ghi checkpoint cùng điểm tuyến. Index giới hạn một phiên active trên mỗi user ID. Đã thêm bảng media, journal_notes, journal_access và journal_grants cho M3, story_layouts/recap_positions cho M5b/M5c; analytics/maps/entitlements server của V1 còn thiếu.
 
 Migration thêm cột sample, giữ checkpoint và tuyến cũ; các điểm cũ không có mẫu gốc giữ NULL. Không tự suy diễn dữ liệu thiếu. Từ chối mở database có schema mới hơn để tránh hạ phiên bản. Recovery đưa phiên về Pause thủ công, tách đoạn và không cộng thời gian/quãng đường không quan sát được.
 
@@ -63,14 +68,14 @@ Chưa có đăng nhập/đổi tài khoản; Android dùng chủ sở hữu cụ
 
 Rust, JDK 17 và NDK được cài cô lập trong `.tools/`, nằm trong gitignore. Java mặc định ban đầu là 8 nên các lệnh dùng `source scripts/env.sh`. Proxy và CA của môi trường được truyền khi chạy, không nhúng credential vào mã.
 
-`git status` ban đầu trả `not a git repository`: thư mục `.git` hiện là mount chỉ đọc, không có metadata repo dùng được. Không init, commit hoặc sửa vùng này.
+Repo Git đã được nối về thư mục gốc sau lần push đầu từ checkout riêng. Nhánh `main`, remote `DuyDuc-2001/Kinetra`; lần push đã xác nhận commit `25a767f`. Các sửa test/tài liệu của lần build sau đó hiện còn ở working tree, chưa push tiếp.
 
 ## Việc tiếp theo theo thứ tự plan
 
 1. Chạy `:app:connectedDebugAndroidTest` và kiểm thử Start/Pause/Resume/Finish, recovery, GPS lost, tắt màn hình, mất mạng trên thiết bị; bổ sung trace cho cả ba môn.
 2. Nghiệm thu M2/M2b: notification khóa thật, stale action, từ chối/thu hồi quyền, thiếu dung lượng, HyperOS, font lớn/TalkBack. Hiệu chỉnh GPS, moving time, split và calories dựa trên trace.
-3. M3: CameraX/video, Calendar theo múi giờ bắt đầu, thư viện media chỉ từ phiên đang ghi; không nhập Gallery vào phiên.
-4. M4 → M5 → M5b → M5c: bản đồ, quyền/trial/thanh toán sandbox, chia sẻ/widget và Recap đúng mục 3.8.
+3. M3 đã có nguồn CameraX/video/Calendar; tiếp theo sinh binding khi được build, chạy ca hồi quy, nghiệm thu thiết bị và đối chiếu hình native với HTML.
+4. Hoàn thiện phần offline của M4 → M5 → M5b → M5c: bản đồ vùng, entitlement đã xác thực/thanh toán sandbox; nghiệm thu nguồn chia sẻ/widget/Recap mới theo mục 3.5/3.7/3.8.
 5. Trước phát hành: giải quyết review MPL của UniFFI và asset/nhãn hiệu, notice/SBOM đầy đủ, dependency audit, benchmark thiết bị và checklist store.
 
 Chưa chốt ID production, chưa có giao dịch, ký phát hành, upload hoặc publish. CI đã cấu hình nhưng chưa chạy trên GitHub; dependency license gate cố ý chưa chấp nhận MPL-2.0 khi review còn mở.

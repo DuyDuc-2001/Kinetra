@@ -1,5 +1,7 @@
 mod engine;
+mod journal;
 mod models;
+mod sharing;
 pub use models::*;
 
 use engine::State;
@@ -61,7 +63,7 @@ impl ActivityCore {
         let connection = Connection::open(path)?;
         connection.busy_timeout(std::time::Duration::from_secs(5))?;
         let version: i64 = connection.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version > 3 {
+        if version > 5 {
             return Err(CoreError::Storage);
         }
         connection.execute_batch("PRAGMA journal_mode=WAL;
@@ -92,7 +94,9 @@ impl ActivityCore {
         }
         // V3 adds an optional active-time checkpoint field. Existing unknown
         // values remain absent/None; v2 apps must not reopen and erase it.
-        connection.pragma_update(None, "user_version", 3)?;
+        journal::migrate(&connection)?;
+        sharing::migrate(&connection)?;
+        connection.pragma_update(None, "user_version", 5)?;
         Ok(Self {
             connection: Mutex::new(connection),
             user_id,
@@ -152,6 +156,7 @@ impl ActivityCore {
             "INSERT INTO commands VALUES(?1,?2,'Start')",
             params![command_id, session_id],
         )?;
+        journal::grant_start(&tx, &self.user_id, &session_id, utc_ms)?;
         tx.commit()?;
         Ok(state.snapshot)
     }

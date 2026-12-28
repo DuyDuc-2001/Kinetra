@@ -22,8 +22,11 @@ import uniffi.kinetra_core.*
 import java.time.LocalDate
 import java.time.YearMonth
 
-@Composable internal fun InsightsScreen(history: List<ActivitySnapshot>, today: LocalDate, onHistory: () -> Unit, onRecords: () -> Unit) {
+@Composable internal fun InsightsScreen(history: List<ActivitySnapshot>, today: LocalDate, onHistory: () -> Unit, onRecords: () -> Unit, onRecap: () -> Unit = {}) {
     PageHeader("Thống kê")
+    OutlinedButton(onClick=onRecap,modifier=Modifier.fillMaxWidth().padding(top=10.dp)) {
+        Glyph(R.drawable.ic_images,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text("Tạo ảnh tổng kết tuần / tháng",style=MaterialTheme.typography.labelMedium)
+    }
     Spacer(Modifier.height(14.dp))
     val days = (6L downTo 0L).map { today.minusDays(it) }
     val totals = days.map { day -> history.filter { activityDay(it) == day }.sumOf { it.distanceM }/1000 }
@@ -79,6 +82,7 @@ import java.time.YearMonth
     Spacer(Modifier.height(14.dp))
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {
         SettingsRow(R.drawable.ic_crown, "Gói thành viên", { onFeature("Gói thành viên") })
+        SettingsRow(R.drawable.ic_grid2x2, "Widget màn hình chính", { onFeature("Widget") })
         SettingsRow(R.drawable.ic_map, "Bản đồ ngoại tuyến", { onFeature("Bản đồ ngoại tuyến") })
         SettingsRow(R.drawable.ic_volume2, "Thông báo giọng nói", { onFeature("Thông báo giọng nói") })
         SettingsRow(R.drawable.ic_history, "Lịch sử hoạt động", onHistory, divider = false)
@@ -168,7 +172,7 @@ import java.time.YearMonth
             Glyph(R.drawable.ic_lock_keyhole, modifier = Modifier.size(25.dp), color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(10.dp))
             Text("Nhật ký theo ngày", style = MaterialTheme.typography.titleMedium)
-            Text("Lịch ảnh và nhật ký ngày dành cho Trial/Premium. Tính năng đang được hoàn thiện.", Modifier.padding(top = 7.dp),
+            Text("Lịch ảnh và nhật ký ngày dành cho Trial/Premium. Dùng thử 72 giờ bắt đầu từ buổi tập đầu tiên. Dữ liệu đã lưu được giữ khi hết hạn.", Modifier.padding(top = 7.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             KLink("Xem danh sách lịch sử", onHistory, arrow = true)
         }

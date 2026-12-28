@@ -1,6 +1,6 @@
 # Kinetra
 
-**Đợt review hiện tại: chỉ sửa mã, chưa build APK.** Các sửa bản đồ nền/Pause/GPS đứng yên đang chờ xác minh chung; xem [docs/PENDING_CHANGES.md](docs/PENDING_CHANGES.md). CI chỉ chạy thủ công, không tự build khi push.
+**Build theo yêu cầu người dùng:** bản debug mới đã build với MapLibre/Pause/GPS đứng yên; 19 test Rust và 6 test JVM đạt. Xem [báo cáo build](docs/BUILD_REPORT.md) và [các phần còn chờ nghiệm thu](docs/PENDING_CHANGES.md). Các lần build tiếp theo vẫn cần người dùng yêu cầu; CI không tự build khi push.
 
 Ứng dụng Android native Kotlin/Compose, lõi Rust dùng chung qua UniFFI. Đặc tả: [Kinetra_Plan.md](Kinetra_Plan.md) v1.3. Tham chiếu thiết kế: [Kinetra_UI.html](Kinetra_UI.html), [Kinetra_Brand.html](Kinetra_Brand.html). Tài liệu gốc được giữ nguyên.
 
@@ -40,3 +40,10 @@ Nếu mạng yêu cầu proxy, truyền cấu hình JVM qua `JAVA_OPTS` cho wrap
 Chi tiết hoàn thành/chưa hoàn thành: [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md). Giấy phép và tài nguyên: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [ASSET_REGISTRY.md](ASSET_REGISTRY.md). Chưa đủ điều kiện phát hành thương mại.
 
 UI hiện dùng font/icon có giấy phép được trích từ prototype bằng `python3 scripts/import-ui-assets.py` (cần Node.js). Xem [ảnh đối chiếu Compose với thiết kế](docs/UI_ALIGNMENT.md). Chụp lại 14 ảnh kiểm tra bằng `android/gradlew -p android :app:testDebugUnitTest -PrecordUi=true --tests '*UiReviewTest'`. Bài chụp dùng dữ liệu riêng trong `src/debug`, không ghi vào lịch sử cá nhân và không có trong release.
+
+
+Camera và Calendar ảnh: đã có mã M3 theo HTML, **chưa build/test cho thay đổi mới**. Xem [báo cáo M3](docs/M3_CAMERA_CALENDAR.md) để biết phạm vi, trial cục bộ và kiểm tra còn chờ. APK debug ngày 28/12 trước đó chưa chứa M3.
+
+Story Editor, chia sẻ, widget và recap: đã nối mã M5b/M5c theo prototype, **chưa compile/test/build APK**. Phạm vi và kiểm tra còn chờ: [báo cáo chia sẻ/widget/recap](docs/SHARING_WIDGET_RECAP.md).
+
+Trạng thái sau lần build chung: APK M3/M5 đã build debug thành công, signature/zipalign đạt; không chạy test/lint hoặc cài máy. Sửa popup quyền lần mở đầu được thêm sau đó và chưa build lại. Xem [báo cáo build cập nhật](docs/BUILD_REPORT.md).

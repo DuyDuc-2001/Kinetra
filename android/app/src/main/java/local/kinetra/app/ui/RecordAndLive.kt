@@ -42,7 +42,7 @@ import uniffi.kinetra_core.*
     Spacer(Modifier.height(14.dp))
     KCard {
         Box {
-            RouteMap(emptyList(), Modifier.fillMaxWidth().height(360.dp))
+            RouteFallback(emptyList(), Modifier.fillMaxWidth().height(360.dp), emptyLabel = "Bản đồ sẽ hiện khi bắt đầu buổi tập")
             Surface(Modifier.padding(11.dp), shape = CircleShape, shadowElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
@@ -68,7 +68,7 @@ import uniffi.kinetra_core.*
 @Composable internal fun LiveScreen(
     s: ActivitySnapshot, route: List<RoutePoint>, recovery: Boolean, locked: Boolean, error: String?,
     onBack: () -> Unit, onLock: () -> Unit, onPauseResume: () -> Unit, onFinish: () -> Unit,
-    onQuickStatus: () -> Unit, onLayers: () -> Unit, onClearError: () -> Unit,
+    onQuickStatus: () -> Unit, onLayers: () -> Unit, onClearError: () -> Unit, onCamera: () -> Unit = {},
 ) {
     val recording = s.phase == Phase.RECORDING
     val paused = s.phase == Phase.MANUAL_PAUSED || s.phase == Phase.AUTO_PAUSED
@@ -110,6 +110,10 @@ import uniffi.kinetra_core.*
                 }
                 if (recovery) Text("Buổi tập đã được khôi phục. Chọn Tiếp tục hoặc Kết thúc.", Modifier.padding(top = 12.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                if (recording && s.gpsQuality != GpsQuality.GOOD) Text(
+                    "${s.gpsQuality.label()} · Đồng hồ vẫn chạy. Quãng đường sẽ cập nhật khi GPS tốt trở lại.",
+                    Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 error?.let { ErrorNotice(it, onClearError) }
                 if (s.sport == Sport.WALKING) {
                     Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -136,9 +140,9 @@ import uniffi.kinetra_core.*
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (locked) PrimaryAction("Mở khóa thao tác", R.drawable.ic_lock_keyhole, onLock, Modifier.fillMaxWidth(), pill = true)
                     else {
-                        // Camera remains disabled until capture + access checks are implemented.
+                        // Camera activity validates the current session and trial grant again.
                         Box(Modifier.size(53.dp).background(MaterialTheme.colorScheme.background, CircleShape), contentAlignment = Alignment.Center) {
-                            IconButton({}, enabled = false) { Glyph(R.drawable.ic_camera, "Camera chưa khả dụng", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .4f)) }
+                            IconButton(onCamera) { Glyph(R.drawable.ic_camera, "Chụp ảnh hoặc quay video trong buổi tập") }
                         }
                         PrimaryAction(if (recording) "Tạm dừng" else "Tiếp tục", if (recording) R.drawable.ic_pause else R.drawable.ic_play,
                             onPauseResume, Modifier.weight(1f), pill = true)

@@ -6,4 +6,13 @@
         <item name="android:navigationBarColor">#F4F7FC</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="Theme.Kinetra.Sheet" parent="Theme.Kinetra">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
 </resources>

@@ -31,7 +31,7 @@ fun durationWords(ms: Long): String {
     val minutes = ms / 60_000
     return if (minutes >= 60) "${minutes/60} giờ ${minutes%60} phút" else "$minutes phút"
 }
-private fun summaryValues(s: ActivitySnapshot) = listOf(
+internal fun summaryValues(s: ActivitySnapshot) = listOf(
     "${formatDecimal(s.distanceM/1000)} km" to "Quãng đường",
     (s.activeMs?.let(::shortDuration) ?: "—") to "Thời gian tập",
     if (s.sport == Sport.CYCLING) (s.avgSpeedMps?.let { formatDecimal(it*3.6,1) } ?: "—") to "TB (km/h)"
@@ -122,7 +122,7 @@ private fun summaryValues(s: ActivitySnapshot) = listOf(
     if (recent != null) {
         KCard {
             Box(Modifier.fillMaxWidth().clickable { onSelect(recent) }) {
-                RouteMap(route, Modifier.fillMaxWidth().height(140.dp), showHint = false, emptyLabel = "Chưa có tuyến GPS", cameraKey = recent.sessionId)
+                SavedRoutePreview(recent.sessionId, route, Modifier.fillMaxWidth().height(140.dp))
                 SportTag(recent.sport, Modifier.padding(11.dp))
             }
             Column(Modifier.padding(15.dp)) {
@@ -176,15 +176,16 @@ private fun summaryValues(s: ActivitySnapshot) = listOf(
     }
 }
 
-@Composable internal fun DetailScreen(s: ActivitySnapshot, route: List<RoutePoint>, back: () -> Unit, share: () -> Unit) {
+@Composable internal fun DetailScreen(s: ActivitySnapshot, route: List<RoutePoint>, back: () -> Unit, share: () -> Unit, media: List<MediaItem> = emptyList(), onMedia: (MediaItem) -> Unit = {}, galleryContent: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundAction(R.drawable.ic_arrow_left, "Quay lại", back)
         Text("${s.sport.label()} · ${activityDay(s).dayOfMonth}/${activityDay(s).monthValue}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         RoundAction(R.drawable.ic_share2, "Chia sẻ kết quả", share)
     }
     KCard {
-        RouteMap(route, Modifier.fillMaxWidth().height(235.dp), emptyLabel = "Chưa có tuyến GPS", cameraKey = s.sessionId)
+        SavedRoutePreview(s.sessionId, route, Modifier.fillMaxWidth().height(235.dp), media, onMedia)
         DataStats(summaryValues(s), Modifier.padding(horizontal = 10.dp, vertical = 19.dp))
+        galleryContent()
     }
     Spacer(Modifier.height(14.dp))
     KCard {

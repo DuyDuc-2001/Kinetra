@@ -1,5 +1,6 @@
 package local.kinetra.app.ui
 
+import kotlinx.coroutines.delay
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
@@ -56,11 +57,30 @@ fun RouteMap(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: 
     val dark = MaterialTheme.colorScheme.background.red < .1f
     var state by remember { mutableStateOf(MapLoadState.Loading) }
     var retry by remember { mutableIntStateOf(0) }
+    var showCredits by remember { mutableStateOf(true) }
+    LaunchedEffect(state) {
+        if (state == MapLoadState.Ready && showCredits) {
+            delay(5_000)
+            showCredits = false
+        }
+    }
     val controller = remember(context) {
         // A map/GPU initialization failure must not affect recording or stored results.
         try { StreetMapController(context) { state = it } }
         catch (_: Exception) { null }
         catch (_: LinkageError) { null }
+    }
+    // Retry failed online maps independently from GPS recording.
+    LaunchedEffect(state, controller, lifecycle) {
+        if (controller != null && state == MapLoadState.Failed) {
+            while (true) {
+                delay(15_000)
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    retry++
+                    break
+                }
+            }
+        }
     }
     DisposableEffect(controller, lifecycle) {
         val observer = LifecycleEventObserver { _, _ -> controller?.syncLifecycle(lifecycle.currentState) }
@@ -109,12 +129,13 @@ fun RouteMap(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: 
                 Text(emptyLabel, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
-        // Visible OSM/OpenMapTiles credits; MapLibre's attribution dialog remains enabled.
-        Row(Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.surface.copy(alpha = .9f)).padding(horizontal = 4.dp, vertical = 2.dp)) {
-            Text("© OpenStreetMap contributors", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurface,
+        // Show credits initially, then retain the SDK's compact information button.
+        // OSMF interactive-map guidelines permit collapsing after five seconds.
+        if (showCredits && state == MapLoadState.Ready) Row(Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.surface.copy(alpha = .9f)).padding(horizontal = 4.dp, vertical = 2.dp)) {
+            Text("© OpenStreetMap", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.openstreetmap.org/copyright".toUri())) })
-            Text(" · ", fontSize = 8.sp)
-            Text("© OpenMapTiles", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurface,
+            Text(" · ", fontSize = 10.sp)
+            Text("© OpenMapTiles", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, "https://openmaptiles.org/".toUri())) })
         }
     }

@@ -11,6 +11,11 @@
 | thiserror | Xem core/Cargo.lock | MIT OR Apache-2.0 |
 | Kotlin | 2.2.0 | Apache-2.0 |
 | AndroidX Compose / Activity / Core / Lifecycle | Xem android/app/build.gradle.kts | Apache-2.0 |
+| AndroidX CameraX | 1.4.2 (camera2, lifecycle, view, video), chưa resolve/build | Apache-2.0; cần cập nhật dependency/notice khi build |
+| AndroidX ExifInterface | 1.3.7 | Apache-2.0 |
+| AndroidX Media3 | 1.5.1 (ExoPlayer, UI, Transformer, Effect), chưa resolve/build | Apache-2.0; dùng codec hệ thống, không thêm FFmpeg extension |
+| AndroidX WorkManager | 2.10.0, chưa resolve/build | Apache-2.0; bổ sung notice/transitive inventory khi build |
+| chrono / chrono-tz | 0.4.41 / 0.10.4, Cargo.lock đã cập nhật | Cần thu thập license/notice từ source trước phát hành; chưa build |
 | kotlinx.coroutines | 1.8.1 | Apache-2.0 |
 | JNA | 5.17.0 | LGPL-2.1-or-later OR Apache-2.0 — cần xác nhận lựa chọn Apache và notice |
 | Gradle wrapper | 8.13 | Apache-2.0 |

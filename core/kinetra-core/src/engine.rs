@@ -15,7 +15,6 @@ pub struct State {
     pub last_fix_ms: Option<i64>,
     pub sequences: BTreeMap<String, i64>,
     pub segment: i64,
-    pub stationary_since: Option<i64>,
     #[serde(default)]
     pub route_break_pending: bool,
     pub split_moving_ms: i64,
@@ -56,7 +55,6 @@ impl State {
             last_fix_ms: None,
             sequences: BTreeMap::new(),
             segment: 0,
-            stationary_since: None,
             route_break_pending: false,
             split_moving_ms: 0,
         }
@@ -76,18 +74,17 @@ impl State {
         if !self.active() {
             return Ok(());
         }
+        // Legacy checkpoints may contain the retired automatic pause state.
+        if self.snapshot.phase == Phase::AutoPaused {
+            self.snapshot.phase = Phase::Recording;
+            self.break_route();
+        }
         let gps_lost = self.last_fix_ms.is_some_and(|t| mono - t > GPS_TIMEOUT_MS);
-        let auto_pause_at = if self.snapshot.phase == Phase::Recording && !gps_lost {
-            self.stationary_since
-                .map(|since| since.saturating_add(8_000))
-                .filter(|deadline| mono >= *deadline)
-        } else {
-            None
-        };
+        // Only incoming fixes can establish sustained stationary evidence.
+        // A timer tick must not infer a stop from a single stale low-speed fix.
         if self.snapshot.phase == Phase::Recording {
-            let recording_end = auto_pause_at.unwrap_or(mono);
             if let Some(active) = &mut self.snapshot.active_ms {
-                *active += (recording_end - self.last_tick_ms).max(0);
+                *active += mono - self.last_tick_ms;
             }
         }
         self.snapshot.elapsed_ms += mono - self.last_tick_ms;
@@ -96,10 +93,6 @@ impl State {
             self.snapshot.gps_quality = GpsQuality::Lost;
             self.snapshot.speed_mps = None;
             self.break_route();
-        } else if auto_pause_at.is_some() {
-            // The UI timer can detect a stationary timeout even between GPS fixes.
-            self.snapshot.phase = Phase::AutoPaused;
-            self.snapshot.speed_mps = Some(0.0);
         }
         self.snapshot.revision += 1;
         self.refresh();
@@ -153,7 +146,6 @@ impl State {
         if self.anchor.take().is_some() {
             self.segment += 1;
         }
-        self.stationary_since = None;
         self.route_break_pending = false;
     }
 
@@ -190,7 +182,7 @@ impl State {
             || sample.latitude.abs() > 90.0
             || sample.longitude.abs() > 180.0
             || !sample.accuracy_m.is_finite()
-            || !(0.0..=35.0).contains(&sample.accuracy_m)
+            || !(0.0..=10.0).contains(&sample.accuracy_m)
             || sample
                 .speed_mps
                 .is_some_and(|s| !s.is_finite() || s < 0.0 || s > self.snapshot.sport.max_speed())
@@ -200,6 +192,7 @@ impl State {
             self.break_route();
             return Ok(None);
         }
+        let previous_fix_ms = self.last_fix_ms;
         self.last_fix_ms = Some(sample.mono_ms);
         self.snapshot.gps_quality = if sample.accuracy_m <= 10.0 {
             GpsQuality::Good
@@ -252,23 +245,7 @@ impl State {
             }
         }
         let moving = speed.is_some_and(|s| s >= 0.5);
-        if !moving && speed.is_some() {
-            let since = *self.stationary_since.get_or_insert(sample.mono_ms);
-            if sample.mono_ms - since >= 8_000 {
-                self.snapshot.phase = Phase::AutoPaused;
-            }
-        } else if moving {
-            self.stationary_since = None;
-            if self.snapshot.phase == Phase::AutoPaused {
-                self.snapshot.phase = Phase::Recording;
-                self.segment += 1;
-                self.route_break_pending = false;
-                edge = 0.0;
-                dt = 0;
-            }
-        } else {
-            self.stationary_since = None;
-        }
+        // Stop detection never changes session phase. Only user commands pause.
         if self.snapshot.phase == Phase::Recording && moving {
             let before = self.snapshot.distance_m;
             let moving_before = self.snapshot.moving_ms;
@@ -286,18 +263,11 @@ impl State {
                 self.split_moving_ms = at;
             }
         }
-        self.snapshot.speed_mps = if self.snapshot.phase == Phase::AutoPaused {
-            Some(0.0)
-        } else {
-            speed
-        };
+        self.snapshot.speed_mps = speed;
         if !hold_anchor {
             self.anchor = Some(sample.clone());
         }
         self.refresh();
-        if self.snapshot.phase == Phase::AutoPaused {
-            return Ok(None);
-        }
         // A valid fix is not necessarily movement. Keep a first-position marker,
         // but do not turn zero-distance stationary jitter into a polyline.
         if !moving && !first_fix {

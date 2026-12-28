@@ -167,7 +167,7 @@ fn gap_spike_and_bad_accuracy_do_not_add_distance() {
 }
 
 #[test]
-fn stationary_drift_auto_pauses_then_movement_resumes() {
+fn stationary_drift_never_pauses_recording() {
     let c = core();
     start(&c, Sport::Walking);
     for i in 0..=10 {
@@ -175,13 +175,13 @@ fn stationary_drift_auto_pauses_then_movement_resumes() {
             .unwrap();
     }
     let s = c.active_session().unwrap().unwrap();
-    assert_eq!(s.phase, Phase::AutoPaused);
+    assert_eq!(s.phase, Phase::Recording);
     assert_eq!(s.distance_m, 0.0);
     let s = c
         .ingest("session".into(), sample(11, 11_000, 2.0, 1.0))
         .unwrap();
     assert_eq!(s.phase, Phase::Recording);
-    assert_eq!(s.distance_m, 0.0);
+    assert!((s.distance_m - 2.0).abs() < 0.001);
 }
 
 #[test]
@@ -304,10 +304,7 @@ fn missing_device_speed_suppresses_jitter_but_accumulates_walking() {
         c.ingest("session".into(), s).unwrap();
     }
     assert_eq!(c.active_session().unwrap().unwrap().distance_m, 0.0);
-    assert_eq!(
-        c.active_session().unwrap().unwrap().phase,
-        Phase::AutoPaused
-    );
+    assert_eq!(c.active_session().unwrap().unwrap().phase, Phase::Recording);
     let d = core();
     start(&d, Sport::Walking);
     for i in 0..=100 {
@@ -365,15 +362,15 @@ fn manual_pause_freezes_active_clock_but_keeps_total_elapsed() {
 }
 
 #[test]
-fn timer_can_auto_pause_between_fixes_without_overcounting_active_time() {
+fn timer_does_not_infer_a_stop_from_a_stale_fix() {
     let c = core();
     start(&c, Sport::Walking);
     c.ingest("session".into(), sample(0, 0, 0.0, 0.0)).unwrap();
     let paused = c.tick("session".into(), 9_000, "boot".into()).unwrap();
-    assert_eq!(paused.phase, Phase::AutoPaused);
-    assert_eq!(paused.active_ms, Some(8_000));
+    assert_eq!(paused.phase, Phase::Recording);
+    assert_eq!(paused.active_ms, Some(9_000));
     let later = c.tick("session".into(), 10_000, "boot".into()).unwrap();
-    assert_eq!(later.active_ms, Some(8_000));
+    assert_eq!(later.active_ms, Some(10_000));
     assert_eq!(later.elapsed_ms, 10_000);
 }
 
@@ -389,8 +386,8 @@ fn stationary_fixes_leave_a_single_marker_without_a_ghost_polyline() {
     assert_eq!(s.distance_m, 0.0);
     assert_eq!(s.moving_ms, 0);
     assert_eq!(s.estimated_kcal, 0.0);
-    assert_eq!(s.active_ms, Some(8_000));
-    assert_eq!(s.phase, Phase::AutoPaused);
+    assert_eq!(s.active_ms, Some(60_000));
+    assert_eq!(s.phase, Phase::Recording);
     assert_eq!(c.route_since("session".into(), 0).unwrap().points.len(), 1);
 }
 
@@ -410,7 +407,7 @@ fn resuming_movement_after_short_stationary_drift_starts_a_new_segment() {
     let route = c.route_since("session".into(), 0).unwrap().points;
     assert_eq!(route.len(), 3);
     assert_ne!(route[1].segment, route[2].segment);
-    assert!((c.active_session().unwrap().unwrap().distance_m - 6.0).abs() < .001);
+    assert!((c.active_session().unwrap().unwrap().distance_m - 6.0).abs() < 0.001);
 }
 
 #[test]
@@ -451,4 +448,51 @@ fn coarse_fix_is_not_labelled_good_and_legacy_active_time_is_unknown() {
     let reopened = ActivityCore::open(path, "owner".into()).unwrap();
     assert_eq!(reopened.history().unwrap()[0].active_ms, None);
     assert_eq!(reopened.history().unwrap()[0].elapsed_ms, 1000);
+}
+
+#[test]
+fn uncertain_or_sparse_fixes_do_not_auto_pause() {
+    for case in 0..4 {
+        let c = core();
+        start(&c, Sport::Walking);
+        for i in 0..=12 {
+            let mut fix = sample(i, i * if case == 3 { 4_000 } else { 1_000 }, 0.0, 0.0);
+            match case {
+                0 => fix.accuracy_m = 20.0,
+                1 => fix.speed_mps = None,
+                2 => fix.speed_mps = Some(0.3),
+                _ => {}
+            }
+            c.ingest("session".into(), fix).unwrap();
+        }
+        assert_eq!(c.active_session().unwrap().unwrap().phase, Phase::Recording);
+    }
+}
+
+#[test]
+fn gps_loss_only_warns_and_good_fixes_resume_without_bridging_gap() {
+    let c = core();
+    start(&c, Sport::Running);
+    c.ingest("session".into(), sample(0, 0, 0.0, 3.0)).unwrap();
+    c.ingest("session".into(), sample(1, 1000, 3.0, 3.0))
+        .unwrap();
+    let lost = c.tick("session".into(), 20_000, "boot".into()).unwrap();
+    assert_eq!(lost.phase, Phase::Recording);
+    assert_eq!(lost.gps_quality, GpsQuality::Lost);
+    assert_eq!(lost.active_ms, Some(20_000));
+    let mut weak = sample(2, 21_000, 100.0, 3.0);
+    weak.accuracy_m = 25.0;
+    let weak = c.ingest("session".into(), weak).unwrap();
+    assert_eq!(weak.phase, Phase::Recording);
+    assert_eq!(weak.gps_quality, GpsQuality::Weak);
+    assert!((weak.distance_m - 3.0).abs() < 0.001);
+    c.ingest("session".into(), sample(3, 22_000, 200.0, 3.0))
+        .unwrap();
+    let good = c
+        .ingest("session".into(), sample(4, 23_000, 203.0, 3.0))
+        .unwrap();
+    assert_eq!(good.phase, Phase::Recording);
+    assert_eq!(good.gps_quality, GpsQuality::Good);
+    assert!((good.distance_m - 6.0).abs() < 0.001);
+    assert_eq!(good.active_ms, Some(23_000));
 }

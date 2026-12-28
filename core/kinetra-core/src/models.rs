@@ -112,6 +112,8 @@ pub struct ActivitySnapshot {
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum CoreError {
+    #[error("Journal access is required")]
+    AccessDenied,
     #[error("Storage unavailable")]
     Storage,
     #[error("Invalid input")]
@@ -135,4 +137,88 @@ impl From<serde_json::Error> for CoreError {
     fn from(_: serde_json::Error) -> Self {
         Self::Storage
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Enum)]
+pub enum MediaKind {
+    Photo,
+    Video,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct JournalAccess {
+    pub trial_started_utc_ms: Option<i64>,
+    pub trial_expires_utc_ms: Option<i64>,
+    pub can_view_journal: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct CaptureRequest {
+    pub session_id: String,
+    pub media_id: String,
+    pub kind: MediaKind,
+    pub utc_ms: i64,
+    pub mono_ms: i64,
+    pub boot_id: String,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct MediaItem {
+    pub id: String,
+    pub session_id: String,
+    pub kind: MediaKind,
+    pub captured_utc_ms: i64,
+    pub distance_m: f64,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub duration_ms: Option<i64>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct JournalNote {
+    pub note: String,
+    pub cover_media_id: Option<String>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct NormalizedRoutePoint {
+    pub x: f64,
+    pub y: f64,
+    pub segment: i64,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ShareSnapshot {
+    pub session_id: String,
+    pub started_utc_ms: i64,
+    pub timezone_id: String,
+    pub local_day: String,
+    pub sport: Sport,
+    pub distance_m: f64,
+    pub moving_ms: i64,
+    pub pace_sec_per_km: Option<f64>,
+    pub route: Vec<NormalizedRoutePoint>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct RecapSnapshot {
+    pub sessions: Vec<ShareSnapshot>,
+    pub distance_m: f64,
+    pub moving_ms: i64,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct StoryLayout {
+    pub enabled: bool,
+    pub center_x: f64,
+    pub center_y: f64,
+    pub scale: f64,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct RecapPosition {
+    pub session_id: String,
+    pub page: i32,
+    pub center_x: f64,
+    pub center_y: f64,
 }

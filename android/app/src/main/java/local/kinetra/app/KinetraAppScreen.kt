@@ -18,7 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import local.kinetra.app.ui.*
 import uniffi.kinetra_core.*
 import java.time.LocalDate
@@ -28,8 +30,10 @@ import java.util.UUID
 internal fun KinetraAppScreen(
     repository: ActivityRepository, finishRequest: String?, clearFinishRequest: () -> Unit,
     prepare: (Sport, () -> Unit) -> Unit, send: (String, String, Sport?) -> Unit,
+    widgetRequest: String? = null, clearWidgetRequest: () -> Unit = {},
 ) {
     val state by repository.state.collectAsState()
+    val actions = rememberCoroutineScope()
     val context = LocalContext.current
     val view = LocalView.current
     val settings = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
@@ -64,7 +68,14 @@ internal fun KinetraAppScreen(
         // Show a position marker rather than magnifying that jitter into a route.
         if (routeActivity?.distanceM == 0.0 && routeActivity.movingMs == 0L) rawRoute.take(1) else rawRoute
     }
-    fun unavailable(title: String) { info = title to "Tính năng này đang được hoàn thiện. Bạn vẫn có thể ghi hành trình và xem kết quả đã lưu." }
+    fun unavailable(title: String) {
+        if(title=="Widget") {
+            val manager=android.appwidget.AppWidgetManager.getInstance(context)
+            if(manager.isRequestPinAppWidgetSupported)manager.requestPinAppWidget(android.content.ComponentName(context,KinetraWidgetProvider::class.java),null,null)
+            else info="Widget" to "Nhấn giữ màn hình chính, mở mục Widget và chọn Kinetra."
+            return
+        }
+        info = title to "Tính năng này đang được hoàn thiện. Bạn vẫn có thể ghi hành trình và xem kết quả đã lưu." }
     fun showHistory(date: LocalDate? = null) { historyVisible = true; historyDate = date?.toString(); selectedId = null }
     fun openNotifications() { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
     fun changeTheme(value: String) { theme = value; settings.edit().putString("theme", value).apply() }
@@ -83,9 +94,32 @@ internal fun KinetraAppScreen(
         onDispose { lifecycle.removeObserver(observer) }
     }
     BackHandler(enabled = live || selectedId != null || historyVisible || tab != 0, onBack = ::back)
+    LaunchedEffect(state.ready, state.journalAccess?.trialExpiresUtcMs) {
+        if (state.ready) (context as ComponentActivity).lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                repository.submit { refreshJournalAccess() }
+                val remaining = (state.journalAccess?.trialExpiresUtcMs ?: 0L) - System.currentTimeMillis()
+                delay(if (remaining > 0) remaining.coerceIn(1L, 15_000L) else 15_000L)
+            }
+        }
+    }
+    DisposableEffect(tab == 1, detail?.sessionId, state.journalAccess?.canViewJournal) {
+        val window = (context as ComponentActivity).window
+        if ((tab == 1 || detail != null) && state.journalAccess?.canViewJournal == true) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     LaunchedEffect(routeTarget) { routeTarget?.let { repository.submit { loadRoute(it) } } }
     LaunchedEffect(state.lastSaved?.sessionId) {
         state.lastSaved?.let { selectedId = it.sessionId; tab = 0; historyVisible = false; locked = false }
+    }
+    LaunchedEffect(widgetRequest,state.ready) {
+        if(state.ready && widgetRequest!=null) {
+            if(current==null) runCatching { Sport.valueOf(widgetRequest) }.getOrNull()?.let { sport=it }
+            tab=2;selectedId=null;historyVisible=false;countdown=0
+            clearWidgetRequest()
+        }
     }
     LaunchedEffect(finishRequest, current?.sessionId, state.ready) {
         if (state.ready && finishRequest != null) {
@@ -115,7 +149,12 @@ internal fun KinetraAppScreen(
                 }, onFinish = { finishId = current.sessionId },
                 onQuickStatus = { info = "Theo dõi khi khóa màn hình" to "Buổi tập tiếp tục được ghi khi bạn tắt màn hình. Dùng thông báo Kinetra để xem chỉ số, tạm dừng hoặc tiếp tục." },
                 onLayers = { info = "Bản đồ" to "Bản đồ đường phố dùng OpenFreeMap và dữ liệu OpenStreetMap. Bạn có thể kéo, phóng to hoặc chạm nút mũi tên để về tuyến. Khi mất mạng, GPS vẫn ghi bình thường. Tải vùng ngoại tuyến chưa được triển khai." },
-                onClearError = repository::clearError)
+                onClearError = repository::clearError,
+                onCamera = { actions.launch {
+                    if (runCatching { repository.canCapture(current.sessionId) }.getOrDefault(false)) {
+                        context.startActivity(Intent(context, CameraActivity::class.java).putExtra("session", current.sessionId))
+                    } else info = "Camera trong buổi tập" to "Camera và nhật ký ảnh dành cho dùng thử/Premium. Buổi tập GPS vẫn được ghi bình thường."
+                } })
         } else Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = { KinetraNavigation(tab, current != null) { countdown = 0; tab = it; selectedId = null; historyVisible = false; historyDate = null } },
@@ -124,17 +163,17 @@ internal fun KinetraAppScreen(
                 state.error?.let { ErrorNotice(it, repository::clearError) }
                 when {
                     !state.ready -> { Spacer(Modifier.height(40.dp)); CircularProgressIndicator(); Text("Đang mở nhật ký…") }
-                    detail != null -> DetailScreen(detail, route, ::back) { unavailable("Chia sẻ kết quả") }
+                    detail != null -> ActivityDiaryScreen(repository, detail, route, state.journalAccess?.canViewJournal == true, state.mediaRevision, ::back) { context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","card").putExtra("session",detail.sessionId)) }
                     historyVisible -> HistoryScreen(state.history, historyDate?.let(LocalDate::parse), ::back) { selectedId = it.sessionId }
                     tab == 0 -> HomeScreen(state.history, route, weeklyGoal, LocalDate.now(),
                         onProfile = { tab = 4 }, onTheme = { changeTheme(if (dark) "light" else "dark") }, dark = dark,
                         onNotifications = ::openNotifications, onGoal = { goalText = weeklyGoal?.toString().orEmpty(); goalEditor = true },
                         onHistory = { showHistory() }, onDate = { showHistory(it) }, onSelect = { selectedId = it.sessionId },
-                        onStart = { tab = 2 }, onShare = { unavailable("Chia sẻ kết quả") })
+                        onStart = { tab = 2 }, onShare = { state.history.firstOrNull()?.let { recent -> context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","card").putExtra("session",recent.sessionId)) } })
                     tab == 2 -> RecordScreen(sport, countdown, onSport = { sport = it }, onStart = { prepare(sport) { countdown = 3 } },
                         onCancel = { countdown = 0 }, onMaps = { unavailable("Bản đồ ngoại tuyến") }, onAudio = { unavailable("Thông báo giọng nói") })
-                    tab == 1 -> CalendarIntroScreen(onHistory = { showHistory() })
-                    tab == 3 -> InsightsScreen(state.history, LocalDate.now(), onHistory = { showHistory() }, onRecords = { unavailable("Kỷ lục cá nhân") })
+                    tab == 1 -> PhotoCalendarScreen(repository, state.journalAccess, state.mediaRevision, onSelect = { selectedId = it.sessionId }, onHistory = { showHistory() })
+                    tab == 3 -> InsightsScreen(state.history, LocalDate.now(), onHistory = { showHistory() }, onRecords = { unavailable("Kỷ lục cá nhân") },onRecap={context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","recap"))})
                     tab == 4 -> ProfileScreen(dark, theme, privateNotice,
                         onThemeToggle = { changeTheme(if (dark) "light" else "dark") }, onTheme = ::changeTheme,
                         onPrivateNotice = { privateNotice = it; settings.edit().putBoolean("privateNotification", it).apply() },
