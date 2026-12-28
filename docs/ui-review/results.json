@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-28",
+  "renderer": "Robolectric 4.14.1 native graphics + Roborazzi 1.39.0",
+  "tests": 3,
+  "failures": 0,
+  "errors": 0,
+  "images": [
+    "calendar-light-360.png",
+    "home-dark-360.png",
+    "home-dark-412.png",
+    "home-light-360.png",
+    "home-light-412.png",
+    "insights-light-360.png",
+    "live-dark-360.png",
+    "live-dark-412.png",
+    "live-light-360.png",
+    "live-light-412.png",
+    "profile-light-360.png",
+    "record-dark-360.png",
+    "record-light-360.png",
+    "summary-light-360.png"
+  ],
+  "fixture": "src/debug/UiPreviewActivity; not real user data; excluded from release"
+}

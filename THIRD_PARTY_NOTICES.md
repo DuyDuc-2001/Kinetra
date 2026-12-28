@@ -1,0 +1,27 @@
+# Third-party notices — development inventory
+
+Đây là danh mục phát triển ban đầu, chưa phải bộ notice đủ để phát hành thương mại. Release hiện chưa được phép xuất bản theo mục 10 của plan: còn review tài nguyên nhận diện, SBOM Android, notice và chính sách riêng tư.
+
+| Thành phần trực tiếp | Phiên bản | Giấy phép tham chiếu |
+|---|---|---|
+| UniFFI | 0.29.4 | MPL-2.0 — cần review riêng theo plan |
+| rusqlite | 0.32.1 | MIT |
+| SQLite bundled | Qua libsqlite3-sys 0.30.1 | Public domain / blessing — xác nhận trong báo cáo phụ thuộc |
+| serde / serde_json | Xem core/Cargo.lock | MIT OR Apache-2.0 |
+| thiserror | Xem core/Cargo.lock | MIT OR Apache-2.0 |
+| Kotlin | 2.2.0 | Apache-2.0 |
+| AndroidX Compose / Activity / Core / Lifecycle | Xem android/app/build.gradle.kts | Apache-2.0 |
+| kotlinx.coroutines | 1.8.1 | Apache-2.0 |
+| JNA | 5.17.0 | LGPL-2.1-or-later OR Apache-2.0 — cần xác nhận lựa chọn Apache và notice |
+| Gradle wrapper | 8.13 | Apache-2.0 |
+| MapLibre Native Android | 13.8.1, dependency mới chưa resolve/build | BSD-2-Clause theo POM; còn cần thu thập notice/dependency native đầy đủ |
+| OpenFreeMap / OpenMapTiles / OSM | Style online Positron/Dark | Nguồn và attribution hiển thị trên bản đồ; chưa đóng gói vùng offline |
+| Be Vietnam Pro 400–800 | 1.002, byte font trong prototype | SIL OFL-1.1, copyright 2021 The Be Vietnam Pro Project Authors |
+| Lucide | 0.468.0, 42 vector icon | ISC, copyright Lucide Contributors và phần Feather/Cole Bemis như notice gốc |
+| Robolectric / Roborazzi | 4.14.1 / 1.39.0 | MIT / Apache-2.0, chỉ phụ thuộc kiểm thử JVM |
+
+Giữ nguyên toàn bộ notice font/icon từ tài liệu người dùng trong [licenses/PROTOTYPE_UI_LICENSES.txt](licenses/PROTOTYPE_UI_LICENSES.txt). APK đóng gói bản tương tự tại `res/raw/ui_licenses.txt`, đọc được từ Cá nhân → Giấy phép giao diện. Font không bị sửa đổi; vector icon giữ hình học, áp dụng stroke UI theo CSS của prototype. Không sử dụng ảnh mẫu hoặc dữ liệu bản đồ giả của prototype trong release.
+
+`core/deny.toml` cố ý chưa cho phép MPL-2.0 để kiểm tra license chặn ở bước review UniFFI. Không đổi deny rule thành pass nếu chưa có kết luận. Mã sinh UniFFI chứa khai báo MPL; cần thu thập source/notice và xác định nghĩa vụ đối với phần được phân phối.
+
+Lệnh lập danh mục Rust: `cargo metadata --manifest-path core/Cargo.toml --locked --format-version 1`. Lệnh Android: `android/gradlew -p android :app:dependencies`. Các báo cáo đã chạy nằm trong `docs/`.

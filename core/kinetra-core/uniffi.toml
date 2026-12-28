@@ -1,0 +1,5 @@
+[bindings.kotlin]
+package_name = "uniffi.kinetra_core"
+cdylib_name = "kinetra_core"
+android = true
+android_cleaner = true
