@@ -43,6 +43,8 @@ import uniffi.kinetra_core.RoutePoint
 
 /** Screenshot fixtures opt out explicitly; actual app maps always use the native SDK. */
 internal val LocalNativeMapsEnabled = staticCompositionLocalOf { true }
+internal const val LIGHT_MAP_STYLE = "https://tiles.openfreemap.org/styles/positron"
+internal const val DARK_MAP_STYLE = "https://tiles.openfreemap.org/styles/dark"
 private enum class MapLoadState { Loading, Ready, Failed }
 
 @Composable
@@ -215,7 +217,7 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
         styleReady = false
         renderedPoints = null
         onState(MapLoadState.Loading)
-        val url = if (dark) "https://tiles.openfreemap.org/styles/dark" else "https://tiles.openfreemap.org/styles/positron"
+        val url = if (dark) DARK_MAP_STYLE else LIGHT_MAP_STYLE
         current.setStyle(Style.Builder().fromUri(url)) { loaded ->
             if (!destroyed && generation == requestedGeneration) {
                 style = loaded

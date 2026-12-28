@@ -18,7 +18,7 @@
 | Record: sport segmented control, map 360, audio row, Start | Đã dựng; đếm ngược hủy khi rời Record; các thao tác đang thiếu mở thông tin thay vì giả lập tính năng |
 | Tổng kết: hàng back/title/share, map + 3 stats, card chỉ số, split bar | Đã dựng từ dữ liệu đã lưu; không thêm steps/độ cao giả |
 | Insights: 7 cột gradient và hàng kỷ lục/lịch sử | Biểu đồ từ dữ liệu thật; kỷ lục chưa triển khai |
-| Profile: account card, các nhóm hàng, theme và pháp lý | Đã dựng; notice font/icon đọc được từ app; không có điều khiển mô phỏng trial/widget/màn hình khóa |
+| Profile: account card, các nhóm hàng, theme và pháp lý | Đã dựng; ảnh đại diện chọn từ picker và bản đồ ngoại tuyến đã nối chức năng thật trong source mới; notice font/icon đọc được từ app |
 
 Giữ vùng chạm native đủ lớn cho thao tác chính nên một số hàng có chiều cao lớn hơn CSS. Các chỉ số tự giảm cỡ vừa ô khi cần để đồng hồ không bị cắt ở 360 dp. Không dựng status bar hoặc thanh gesture giả của điện thoại trong app.
 

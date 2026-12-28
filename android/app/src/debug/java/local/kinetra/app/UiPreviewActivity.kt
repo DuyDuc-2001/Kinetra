@@ -52,10 +52,11 @@ class UiPreviewActivity : ComponentActivity() {
                 ) { padding ->
                     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 18.dp)) {
                         when(screen) {
-                            "record" -> RecordScreen(Sport.RUNNING,0,{}, {}, {}, {}, {})
+                            "record" -> RecordScreen(Sport.RUNNING, 0, {}, {}, {}, {}, false, {})
                             "summary" -> DetailScreen(history.first(), route, {}, {})
                             "insights" -> InsightsScreen(history, today, {}, {})
-                            "profile" -> ProfileScreen(dark,if (dark) "dark" else "light",false,{}, {}, {}, {}, {}, {})
+                            "profile" -> ProfileScreen(dark, if (dark) "dark" else "light", false,
+                                {}, {}, {}, 0L, {}, {}, false, {}, {}, {}, {})
                             "calendar" -> CalendarIntroScreen({})
                             else -> HomeScreen(history, route,35.0,today,{}, {},dark,{}, {}, {}, {}, {}, {}, {},displayName = "Duy Đức",greetingHour = 9)
                         }

@@ -1,3 +1,15 @@
+# Build và cài bản sửa review — 28/12/2026
+
+`:app:assembleDebug` **BUILD SUCCESSFUL** với Rust 1.88.0, NDK r27c và JDK 17. Build đã sinh lại UniFFI cùng thư viện ARM64/x86_64, sau đó biên dịch toàn bộ thay đổi camera review, media inset, nối GPS/metrics, zoom tuyến và thanh điều hướng chỉ còn icon.
+
+- APK: `android/app/build/outputs/apk/debug/app-debug.apk` (54.037.519 byte).
+- SHA-256: `3b7832be1fc934475523997099246d1042c0cbc4aa18b6c5c18eded7dafec643`.
+- `apksigner verify` đạt bằng APK Signature Scheme v2; `zipalign -c -P 16 4` đạt.
+- `adb install -r` thành công trên Pixel 9a `5A021JEBF09382`. Package đã xác minh: `local.kinetra.dev`, version name `0.1.0`, version code `1`, target SDK 36.
+- Chỉ chạy task build APK và kiểm tra tĩnh `git diff --check`; chưa chạy unit test/lint và chưa mở app để nghiệm thu luồng thực tế.
+
+---
+
 # Build debug M3/M5 và trạng thái sau build — 28/12/2026
 
 Lần build mới nhất theo yêu cầu chỉ build APK: `:app:assembleDebug` **BUILD SUCCESSFUL**. Rust host + ARM64/x86_64 và UniFFI được sinh/biên dịch; Android CameraX/Media3/WorkManager và các màn M3/M5 biên dịch thành công. Đã sửa các lỗi import R, coroutine launch và phạm vi summaryValues được compiler phát hiện.

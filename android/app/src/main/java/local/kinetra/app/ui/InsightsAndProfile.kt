@@ -64,27 +64,28 @@ import java.time.YearMonth
 
 @Composable internal fun ProfileScreen(dark: Boolean, theme: String, privateNotice: Boolean,
     onThemeToggle: () -> Unit, onTheme: (String) -> Unit, onPrivateNotice: (Boolean) -> Unit,
-    onHistory: () -> Unit, onFeature: (String) -> Unit, onLicenses: () -> Unit) {
+    avatarRevision: Long, onAvatar: () -> Unit, onOfflineMaps: () -> Unit,
+    audioEnabled: Boolean, onAudio: () -> Unit, onHistory: () -> Unit,
+    onFeature: (String) -> Unit, onLicenses: () -> Unit) {
     PageHeader("Cá nhân") { RoundAction(if (dark) R.drawable.ic_sun else R.drawable.ic_moon, "Đổi giao diện sáng tối", onThemeToggle) }
     Spacer(Modifier.height(14.dp))
     KCard {
         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(60.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_user_round, "Ảnh đại diện mặc định", Modifier.size(30.dp), MaterialTheme.colorScheme.primary)
-            }
+            ProfileAvatar(60.dp, avatarRevision, "Ảnh đại diện")
             Column(Modifier.weight(1f)) {
                 Text("Bạn", style = MaterialTheme.typography.titleMedium)
                 Text("Nhật ký trên thiết bị", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-            KLink("Đổi ảnh", { onFeature("Ảnh đại diện") })
+            KLink("Đổi ảnh", onAvatar)
         }
     }
     Spacer(Modifier.height(14.dp))
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {
         SettingsRow(R.drawable.ic_crown, "Gói thành viên", { onFeature("Gói thành viên") })
         SettingsRow(R.drawable.ic_grid2x2, "Widget màn hình chính", { onFeature("Widget") })
-        SettingsRow(R.drawable.ic_map, "Bản đồ ngoại tuyến", { onFeature("Bản đồ ngoại tuyến") })
-        SettingsRow(R.drawable.ic_volume2, "Thông báo giọng nói", { onFeature("Thông báo giọng nói") })
+        SettingsRow(R.drawable.ic_map, "Bản đồ ngoại tuyến", onOfflineMaps)
+        SettingsRow(R.drawable.ic_volume2, "Thông báo giọng nói", onAudio,
+            if (audioEnabled) "Mỗi 1 km · đang bật" else "Đang tắt")
         SettingsRow(R.drawable.ic_history, "Lịch sử hoạt động", onHistory, divider = false)
     } }
     Text("Thiết lập", Modifier.padding(top = 15.dp, bottom = 10.dp), style = MaterialTheme.typography.titleSmall)

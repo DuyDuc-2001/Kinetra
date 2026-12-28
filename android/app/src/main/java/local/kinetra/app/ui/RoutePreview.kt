@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.unit.dp
@@ -12,12 +13,18 @@ import uniffi.kinetra_core.MediaItem
 import org.json.JSONObject
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,7 +60,6 @@ internal object RoutePreviewStore {
             .joinToString("") { "%02x".format(it) }
         return File(context.filesDir, "route-previews/$key.jpg")
     }
-
     suspend fun read(context: Context, session: String): Bitmap? = withContext(Dispatchers.IO) {
         memory.get(session) ?: runCatching {
             BitmapFactory.decodeFile(imageFile(context, session).absolutePath)?.also { memory.put(session, it) }
@@ -167,23 +173,57 @@ internal fun SavedRoutePreview(session: String, points: List<RoutePoint>, modifi
         value = null
         if (!fixture) value = RoutePreviewStore.readBounds(context, session)?.let { session to it }
     }
-    BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+    var zoom by remember(session) { mutableFloatStateOf(1f) }
+    var pan by remember(session) { mutableStateOf(Offset.Zero) }
+    var viewport by remember(session) { mutableStateOf(IntSize.Zero) }
+    BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds().onSizeChanged { viewport = it }) {
         val bitmap = image?.takeIf { it.first == session }?.second
-        if (bitmap != null) Image(bitmap.asImageBitmap(), "Tuyến đường đã lưu", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        else RouteFallback(points, Modifier.fillMaxSize(), showHint = false, emptyLabel = "Chưa có tuyến GPS")
         val width = maxWidth.value.toDouble()
         val height = maxHeight.value.toDouble()
         val projection = bounds?.takeIf { it.first == session }?.second
-        media.filter { it.latitude != null && it.longitude != null }.forEach { item ->
-            val location = if (bitmap != null && projection != null) {
-                previewMediaPosition(item, projection, width, height)
-            } else if (bitmap == null) fallbackMediaPosition(item, points, width, height) else null
-            location?.let { (x, y) ->
-                IconButton(onClick = { onMedia(item) }, modifier = Modifier.offset((x - 22).dp, (y - 22).dp).size(44.dp)) {
-                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
-                        Glyph(R.drawable.ic_camera, "Mở khoảnh khắc tại vị trí này", Modifier.padding(4.dp).size(16.dp), Color.White)
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y
+        }.pointerInput(session, viewport) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val pressed = event.changes.count { it.pressed }
+                    if (pressed > 0 && (pressed >= 2 || zoom > 1.01f)) {
+                        val nextZoom = (zoom * event.calculateZoom()).coerceIn(1f, 4f)
+                        val ratio = nextZoom / zoom
+                        val maxX = viewport.width * (nextZoom - 1f) / 2f
+                        val maxY = viewport.height * (nextZoom - 1f) / 2f
+                        val panChange = event.calculatePan()
+                        pan = Offset(
+                            (pan.x * ratio + panChange.x).coerceIn(-maxX, maxX),
+                            (pan.y * ratio + panChange.y).coerceIn(-maxY, maxY),
+                        )
+                        zoom = nextZoom
+                        event.changes.forEach { it.consume() }
+                    }
+                    if (event.changes.none { it.pressed }) break
+                }
+            }
+        }) {
+            if (bitmap != null) Image(bitmap.asImageBitmap(), "Tuyến đường đã lưu", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            else RouteFallback(points, Modifier.fillMaxSize(), showHint = false, emptyLabel = "Chưa có tuyến GPS")
+            media.filter { it.latitude != null && it.longitude != null }.forEach { item ->
+                val location = if (bitmap != null && projection != null) {
+                    previewMediaPosition(item, projection, width, height)
+                } else if (bitmap == null) fallbackMediaPosition(item, points, width, height) else null
+                location?.let { (x, y) ->
+                    IconButton(onClick = { onMedia(item) }, modifier = Modifier.offset((x - 22).dp, (y - 22).dp).size(44.dp)) {
+                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
+                            Glyph(R.drawable.ic_camera, "Mở khoảnh khắc tại vị trí này", Modifier.padding(4.dp).size(16.dp), Color.White)
+                        }
                     }
                 }
+            }
+        }
+        if (zoom > 1.01f) IconButton(onClick = { zoom = 1f; pan = Offset.Zero }, modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp)) {
+            Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .9f)) {
+                Glyph(R.drawable.ic_navigation, "Về toàn tuyến", Modifier.padding(7.dp).size(17.dp), MaterialTheme.colorScheme.primary)
             }
         }
     }

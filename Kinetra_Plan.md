@@ -42,7 +42,7 @@ Tài liệu này là cơ sở lập backlog và nghiệm thu. Mục 1–4 mô t�
 | Home | Tổng quan gần đây, buổi tập gần nhất, nút bắt đầu nhanh |
 | Calendar | Lịch tháng, chi tiết ngày, ảnh và video. Hết quyền thì hiện giới thiệu Premium, không lộ ảnh thu nhỏ |
 | Record | Chọn môn, kiểm tra GPS, đếm ngược, theo dõi trực tiếp, camera, tạm dừng và kết thúc |
-| Insights | Thống kê cơ bản, xu hướng, kỷ lục và so sánh |
+| Insights | Thống kê cơ bản và kỷ lục cá nhân |
 | Profile | Thiết lập, bản đồ đã tải, dung lượng, tài khoản, khôi phục giao dịch và Family |
 
 Lịch sử dạng danh sách phải mở được từ Home ngay cả khi Calendar bị khóa.
@@ -78,8 +78,8 @@ Các gói trả phí mở cùng một bộ tính năng. Family gồm một chủ
 | Lịch tháng, lịch ảnh, nhật ký theo ngày | Có | Khóa | Có |
 | Chụp ảnh, quay video, xem ảnh/video trong app, album, ảnh bìa, điểm ảnh trên tuyến | Có | Khóa | Có |
 | Share Card kể cả mẫu cơ bản, xuất tuyến nền trong suốt | Có | Khóa | Có |
-| Kỷ lục cá nhân, phân tích nâng cao, màn hình tùy chỉnh | Có | Khóa | Có |
-| Thông báo giọng nói kể cả cơ bản, Audio Coach, mục tiêu và bài tập ngắt quãng | Có | Khóa | Có |
+| Kỷ lục cá nhân, màn hình tùy chỉnh | Có | Khóa | Có |
+| Audio Coach mỗi kilomet: quãng đường và pace/tốc độ hiện tại | Có | Khóa | Có |
 | Tải và cập nhật bản đồ offline | Có | Khóa | Có |
 | Ghost Racing, lập tuyến, video hành trình, wearable khi phát hành | Có | Khóa | Có |
 
@@ -104,7 +104,7 @@ Không xóa ảnh, video hay lịch sử khi hết hạn. Kiểm tra quyền ở
 | Số bước | Khi có cảm biến và quyền | Ẩn |
 | Độ cao, tổng lên/xuống, lap, split, calories ước tính | Có nếu đủ dữ liệu | Có nếu đủ dữ liệu |
 
-Tổng kết không thêm tốc độ tức thời. Giữ tốc độ trung bình của đạp xe. Tổng kết hiển thị tuyến, chỉ số chính và kết quả từng km. Premium bổ sung biểu đồ, so sánh, kỷ lục và ảnh. Thông báo giọng nói hỗ trợ mốc thời gian hoặc quãng đường. Mục tiêu tập gồm thời gian, quãng đường, tốc độ, pace hoặc calories ước tính.
+Tổng kết không thêm tốc độ tức thời. Giữ tốc độ trung bình của đạp xe. Tổng kết hiển thị tuyến, chỉ số chính và kết quả từng km. Premium bổ sung kỷ lục và ảnh. Audio Coach thông báo ở mỗi mốc kilomet nguyên cho cả ba môn: đọc quãng đường cùng pace hiện tại khi chạy/đi bộ, hoặc tốc độ hiện tại khi đạp xe. Không có giáo án tập luyện, mục tiêu theo buổi hay bài tập ngắt quãng trong V1.
 
 ### 3.2 Camera và Calendar
 
@@ -239,7 +239,7 @@ flowchart TD
 |---|---|
 | Rust · shared-models, activity-engine | Kiểu dữ liệu, mã phiên, thời gian, chuyển trạng thái, xử lý lệnh trùng |
 | Rust · gps-engine, metrics-engine | Lọc nhiễu, phát hiện đứng yên, tính quãng đường, pace, tốc độ, độ cao, split và calories |
-| Rust · training, analytics, calendar | Mục tiêu, mốc thông báo, tổng hợp ngày/tháng, kỷ lục và so sánh |
+| Rust · statistics, calendar | Tổng hợp ngày/tháng và kỷ lục cá nhân |
 | Rust · storage, media, maps | SQLite qua rusqlite, liên kết metadata với phiên, quy tắc đề xuất bản đồ |
 | Rust · entitlement, sync-models | Quyết định quyền từ trạng thái đã xác thực, kiểu dữ liệu đồng bộ cho wearable |
 | Rust · ffi | API UniFFI cho Kotlin và Swift, mã lỗi, snapshot và phiên bản hợp đồng |
@@ -332,7 +332,7 @@ Lưu checkpoint để khi tiến trình bị dừng, app có thể đề nghị 
 | M2b · Quick Status P0 | Notification và action dùng chung snapshot | Khóa màn hình thật, thử pause/resume, GPS lost, kết thúc và stale action |
 | M3 · Nhật ký | Camera, video, Calendar, album, điểm ảnh trên tuyến | Hai buổi cùng ngày hiển thị đúng ảnh và video, không nhập Gallery |
 | M4 · Bản đồ | Bản đồ online, nhận diện vùng, popup lần hai, tải nền, quản lý dung lượng | Từ chối không tải, đồng ý tải được, kiểm tra lại bằng chế độ máy bay |
-| M5 · Premium | Quyền truy cập, thống kê, audio, mục tiêu, share card, dùng thử, giao dịch và Family | Kiểm thử đủ năm gói trả phí, hết hạn, khôi phục và cách ly dữ liệu |
+| M5 · Premium | Quyền truy cập, thống kê cơ bản, audio mỗi kilomet, mục tiêu tuần, share card, dùng thử, giao dịch và Family | Kiểm thử đủ năm gói trả phí, hết hạn, khôi phục và cách ly dữ liệu |
 | M5b · Chia sẻ và widget | Story Editor cho ảnh/video, widget P1 | So khớp preview với file xuất, không tạo phiên trùng |
 | M5c · Kinetra Recap | Nhận diện navy, tổng kết nhiều buổi, hai nguồn nền, xuất trang | Đạt checklist mục 3.8 và kiểm thử riêng tư |
 | M6 · Phát hành | Đo pin, GPS, bộ nhớ, quyền riêng tư, beta thực địa và Google Play | Có báo cáo benchmark, không còn lỗi mất phiên hoặc lộ dữ liệu giữa tài khoản |

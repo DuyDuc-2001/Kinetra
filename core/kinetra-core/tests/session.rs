@@ -470,7 +470,7 @@ fn uncertain_or_sparse_fixes_do_not_auto_pause() {
 }
 
 #[test]
-fn gps_loss_only_warns_and_good_fixes_resume_without_bridging_gap() {
+fn gps_loss_bridges_two_trusted_endpoints_into_metrics_and_route() {
     let c = core();
     start(&c, Sport::Running);
     c.ingest("session".into(), sample(0, 0, 0.0, 3.0)).unwrap();
@@ -493,6 +493,63 @@ fn gps_loss_only_warns_and_good_fixes_resume_without_bridging_gap() {
         .unwrap();
     assert_eq!(good.phase, Phase::Recording);
     assert_eq!(good.gps_quality, GpsQuality::Good);
-    assert!((good.distance_m - 6.0).abs() < 0.001);
+    assert!((good.distance_m - 203.0).abs() < 0.001);
+    assert_eq!(good.moving_ms, 23_000);
     assert_eq!(good.active_ms, Some(23_000));
+    let route = c.route_since("session".into(), 0).unwrap().points;
+    assert_eq!(route.len(), 4);
+    assert!(route
+        .windows(2)
+        .all(|edge| edge[0].segment == edge[1].segment));
+}
+
+#[test]
+fn movement_during_a_gap_rejoins_after_stationary_evidence() {
+    let c = core();
+    start(&c, Sport::Running);
+    c.ingest("session".into(), sample(0, 0, 0.0, 3.0)).unwrap();
+    c.ingest("session".into(), sample(1, 1_000, 3.0, 3.0)).unwrap();
+    c.ingest("session".into(), sample(2, 2_000, 3.0, 0.0)).unwrap();
+    c.tick("session".into(), 20_000, "boot".into()).unwrap();
+    let bridged = c
+        .ingest("session".into(), sample(3, 22_000, 103.0, 5.0))
+        .unwrap();
+    assert!((bridged.distance_m - 103.0).abs() < 0.001);
+    assert_eq!(bridged.moving_ms, 21_000);
+    let route = c.route_since("session".into(), 0).unwrap().points;
+    assert_eq!(route.len(), 3);
+    assert!(route
+        .windows(2)
+        .all(|edge| edge[0].segment == edge[1].segment));
+}
+
+#[test]
+fn long_valid_gap_can_complete_multiple_splits_without_a_speed_spike() {
+    let c = core();
+    start(&c, Sport::Cycling);
+    c.ingest("session".into(), sample(0, 0, 0.0, 20.0)).unwrap();
+    c.ingest("session".into(), sample(1, 1_000, 20.0, 20.0)).unwrap();
+    assert_eq!(
+        c.tick("session".into(), 20_000, "boot".into())
+            .unwrap()
+            .gps_quality,
+        GpsQuality::Lost
+    );
+    let bridged = c
+        .ingest(
+            "session".into(),
+            sample(2, 101_000, 2_020.0, 20.0),
+        )
+        .unwrap();
+    assert!((bridged.distance_m - 2_020.0).abs() < 0.001);
+    assert_eq!(bridged.moving_ms, 101_000);
+    assert!((bridged.speed_mps.unwrap() - 20.0).abs() < 0.001);
+    assert_eq!(bridged.splits.len(), 2);
+    assert_eq!(bridged.splits[0].index, 1);
+    assert_eq!(bridged.splits[1].index, 2);
+    let route = c.route_since("session".into(), 0).unwrap().points;
+    assert_eq!(route.len(), 3);
+    assert!(route
+        .windows(2)
+        .all(|edge| edge[0].segment == edge[1].segment));
 }

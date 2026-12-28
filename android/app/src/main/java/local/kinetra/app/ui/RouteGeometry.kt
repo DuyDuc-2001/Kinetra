@@ -12,7 +12,7 @@ internal fun RoutePoint.mapPoint(): Point? {
     return Point.fromLngLat(longitude, latitude.coerceIn(-85.05112878, 85.05112878))
 }
 
-/** Each contiguous GPS segment is a separate feature; never bridge Pause/GPS gaps. */
+/** Each contiguous GPS segment is a separate feature; never bridge Pause/recovery gaps. */
 internal fun routeLineFeatures(points: List<RoutePoint>): FeatureCollection {
     val features = mutableListOf<Feature>()
     val line = mutableListOf<Point>()

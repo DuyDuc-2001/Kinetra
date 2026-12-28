@@ -43,16 +43,14 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
     onProfile: () -> Unit, onTheme: () -> Unit, dark: Boolean, onNotifications: () -> Unit,
     onGoal: () -> Unit, onHistory: () -> Unit, onDate: (LocalDate) -> Unit,
     onSelect: (ActivitySnapshot) -> Unit, onStart: () -> Unit, onShare: () -> Unit,
-    displayName: String = "Bạn", greetingHour: Int = LocalTime.now().hour,
+    displayName: String = "Bạn", avatarRevision: Long = 0L, greetingHour: Int = LocalTime.now().hour,
 ) {
     val dates = (6L downTo 0L).map { today.minusDays(it) }
     val week = history.filter { activityDay(it) in dates }
     val km = week.sumOf { it.distanceM }/1000
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clickable(onClick = onProfile), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_user_round, "Cá nhân", Modifier.size(23.dp), MaterialTheme.colorScheme.primary)
-            }
+            ProfileAvatar(42.dp, avatarRevision, "Ảnh đại diện")
             Column {
                 Text(if (greetingHour < 12) "Chào buổi sáng," else if (greetingHour < 18) "Chào buổi chiều," else "Chào buổi tối,",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -68,8 +68,8 @@ fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_footprints; Sport
 }
 
 @Composable fun PrimaryAction(text: String, @DrawableRes icon: Int, onClick: () -> Unit,
-    modifier: Modifier = Modifier, pill: Boolean = false) {
-    Button(onClick, modifier.heightIn(min = 54.dp), shape = RoundedCornerShape(if (pill) 28.dp else 16.dp),
+    modifier: Modifier = Modifier, pill: Boolean = false, enabled: Boolean = true) {
+    Button(onClick, modifier.heightIn(min = 54.dp), enabled = enabled, shape = RoundedCornerShape(if (pill) 28.dp else 16.dp),
         colors = ButtonDefaults.buttonColors(containerColor = ActionBlue, contentColor = Color.White), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
         Glyph(icon, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(8.dp))
@@ -121,7 +121,7 @@ fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_footprints; Sport
         Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             val icons = listOf(R.drawable.ic_house, R.drawable.ic_calendar_days, if (active) R.drawable.ic_activity else R.drawable.ic_play,
                 R.drawable.ic_chart_no_axes_column, R.drawable.ic_user_round)
-            val labels = listOf("Trang chủ", "Lịch", "Ghi", "Thống kê", "Cá nhân")
+            val descriptions = listOf("Trang chủ", "Lịch tập", "Ghi buổi tập", "Thống kê", "Cá nhân")
             icons.forEachIndexed { i, icon ->
                 val selected = tab == i
                 Column(Modifier.weight(1f).height(68.dp).selectable(selected, role = Role.Tab, onClick = { select(i) }),
@@ -132,14 +132,10 @@ fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_footprints; Sport
                                 .background(ActionBlue, CircleShape), contentAlignment = Alignment.Center) {
                                 Glyph(icon, "Ghi buổi tập", Modifier.size(25.dp), Color.White)
                             }
-                            Text("Ghi", Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp), style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
-                        Glyph(icon, modifier = Modifier.size(22.dp), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(5.dp))
-                        Text(labels[i], style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Glyph(icon, descriptions[i], Modifier.size(22.dp),
+                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

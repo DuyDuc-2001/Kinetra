@@ -20,7 +20,8 @@ import local.kinetra.app.R
 import uniffi.kinetra_core.*
 
 @Composable internal fun RecordScreen(sport: Sport, countdown: Int, onSport: (Sport) -> Unit,
-    onStart: () -> Unit, onCancel: () -> Unit, onMaps: () -> Unit, onAudio: () -> Unit) {
+    onStart: () -> Unit, onCancel: () -> Unit, onMaps: () -> Unit,
+    audioEnabled: Boolean, onAudio: () -> Unit) {
     PageHeader("Bắt đầu tập") { RoundAction(R.drawable.ic_map, "Bản đồ ngoại tuyến", onMaps) }
     Spacer(Modifier.height(14.dp))
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
@@ -59,7 +60,10 @@ import uniffi.kinetra_core.*
         }
     }
     Spacer(Modifier.height(14.dp))
-    KCard { Column(Modifier.padding(horizontal = 15.dp)) { SettingsRow(R.drawable.ic_volume2, "Thông báo giọng nói", onAudio, divider = false) } }
+    KCard { Column(Modifier.padding(horizontal = 15.dp)) {
+        SettingsRow(R.drawable.ic_volume2, "Thông báo giọng nói", onAudio,
+            if (audioEnabled) "Mỗi 1 km · đang bật" else "Đang tắt", divider = false)
+    } }
     Spacer(Modifier.height(14.dp))
     if (countdown == 0) PrimaryAction("Bắt đầu ${sport.label().lowercase()}", R.drawable.ic_play, onStart, Modifier.fillMaxWidth())
     else OutlinedButton(onCancel, Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(16.dp)) { Text("Hủy đếm ngược") }

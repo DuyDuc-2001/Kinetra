@@ -97,10 +97,10 @@ import java.time.format.DateTimeFormatter
         confirmButton = { TextButton(onClick = { scope.launch {
             runCatching { repository.saveNote(activity.sessionId, draft) }.onSuccess { editing = false }.onFailure { message = "Không lưu được ghi chú." }
         } }) { Text("Lưu") } }, dismissButton = { TextButton(onClick = { editing = false }) { Text("Hủy") } })
-    if (showAlbum && allowed) Dialog(onDismissRequest = { showAlbum = false }, properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn)) {
+    if (showAlbum && allowed) Dialog(onDismissRequest = { showAlbum = false }, properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOff)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Surface(Modifier.fillMaxWidth().fillMaxHeight(.9f), shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)) {
-                Column(Modifier.padding(19.dp)) {
+                Column(Modifier.fillMaxSize().navigationBarsPadding().padding(19.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Album · ${media.size} tệp", style = MaterialTheme.typography.titleMedium)
                         TextButton(onClick = { showAlbum = false }) { Text("Đóng") }
@@ -152,10 +152,11 @@ import java.time.format.DateTimeFormatter
         onDispose { owner.lifecycle.removeObserver(observer); player?.release() }
     }
     val index = siblings.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOff)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Surface(Modifier.fillMaxWidth().fillMaxHeight(.9f), shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)) {
-                Column(Modifier.padding(start = 19.dp, end = 19.dp, top = 14.dp, bottom = 20.dp)) {
+                Column(Modifier.fillMaxSize().navigationBarsPadding()
+                    .padding(start = 19.dp, end = 19.dp, top = 14.dp, bottom = 20.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${if (item.kind == MediaKind.PHOTO) "Ảnh" else "Video"} · ${index + 1}/${siblings.size}", style = MaterialTheme.typography.titleMedium)
                         TextButton(onClose) { Text("Đóng") }

@@ -12,7 +12,7 @@ import uniffi.kinetra_core.RoutePoint
 class RouteGeometryTest {
     private fun point(x: Double, segment: Long = 0) = RoutePoint(10.77, 106.7+x, segment, 0)
 
-    @Test fun pauseAndGpsGapsStaySeparateOnTheStreetMap() {
+    @Test fun pauseAndRecoveryGapsStaySeparateOnTheStreetMap() {
         val features = routeLineFeatures(listOf(point(0.0),point(.001),point(.01,1),point(.011,1))).features()!!
         assertEquals(2,features.size)
         assertEquals(2,(features[0].geometry() as LineString).coordinates().size)

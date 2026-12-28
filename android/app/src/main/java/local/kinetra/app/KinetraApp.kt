@@ -17,6 +17,7 @@ class KinetraApp : Application() {
     }
     lateinit var repository: ActivityRepository
         private set
+    internal val offlineMaps by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { local.kinetra.app.ui.OfflineMapStore(this) }
     override fun onCreate() {
         super.onCreate()
         repository = ActivityRepository(this)
@@ -186,6 +187,9 @@ class ActivityRepository(context: Context) {
     }
 
     internal fun captureFile(item: MediaItem) = mediaFiles.original(item)
+
+    /** Reads a just-captured photo before it is accepted into the journal. */
+    suspend fun captureReviewPhoto(item: MediaItem): android.graphics.Bitmap? = mediaFiles.readPhoto(item)
 
     suspend fun finishCapture(item: MediaItem) = withContext(dispatcher) {
         try {

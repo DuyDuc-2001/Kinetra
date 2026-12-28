@@ -20,6 +20,9 @@ class TrackingService : Service(), LocationListener {
     private var lastNoticeAt = 0L
     private var lastPhase: Phase? = null
     private var lastRevision = -1L
+    private var audioCoach: KilometerAudioCoach? = null
+    private var audioAccessSession: String? = null
+    private var audioAccessGranted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -69,9 +72,11 @@ class TrackingService : Service(), LocationListener {
                 repository.state.collect { state ->
                     val active = state.current
                     if (active == null) {
+                        closeAudioCoach()
                         // A failed Start must not leave a service/GPS subscription running.
                         if (lastRevision >= 0) stopTracking()
                     } else if (active.sessionId == session) {
+                        updateAudioCoach(active)
                         if (active.revision != lastRevision && (SystemClock.elapsedRealtime() - lastNoticeAt >= 5000 || active.phase != lastPhase)) {
                             getSystemService(NotificationManager::class.java).notify(NOTICE_ID, notification(active))
                             lastNoticeAt = SystemClock.elapsedRealtime()
@@ -149,16 +154,38 @@ class TrackingService : Service(), LocationListener {
     }
 
     private fun stopTracking() {
+        closeAudioCoach()
         locations.removeUpdates(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
     override fun onDestroy() {
+        closeAudioCoach()
         locations.removeUpdates(this)
         serviceScope.cancel()
         super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
+
+    private suspend fun updateAudioCoach(snapshot: ActivitySnapshot) {
+        if (audioAccessSession != snapshot.sessionId) {
+            audioAccessSession = snapshot.sessionId
+            // The core grant is fixed when the session starts, so an eligible workout
+            // keeps Audio Coach if the trial expires while it is still in progress.
+            audioAccessGranted = runCatching { repository.canCapture(snapshot.sessionId) }.getOrDefault(false)
+        }
+        if (!audioAccessGranted || !AudioCoachPreferences.isEnabled(this)) {
+            closeAudioCoach()
+            return
+        }
+        val coach = audioCoach ?: KilometerAudioCoach(this).also { audioCoach = it }
+        coach.onSnapshot(snapshot)
+    }
+
+    private fun closeAudioCoach() {
+        audioCoach?.close()
+        audioCoach = null
+    }
 
     companion object {
         const val START = "local.kinetra.START"

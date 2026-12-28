@@ -1,5 +1,46 @@
 # Các sửa đổi trong đợt review
 
+## Audio Coach mỗi kilomet (chưa build/test)
+
+- Bỏ giáo án tập luyện, mục tiêu theo buổi, bài tập ngắt quãng và phân tích nâng cao khỏi phạm vi V1. Giữ thống kê cơ bản, kỷ lục cá nhân và mục tiêu tuần hiện có.
+- Audio Coach áp dụng cho chạy bộ, đi bộ và đạp xe. Khi buổi tập đang Recording vượt mốc 1 km, 2 km, 3 km…, foreground tracking service xếp hàng đọc từng mốc nên vẫn hoạt động khi tắt màn hình.
+- Chạy bộ/đi bộ đọc môn, tổng kilomet và pace tức thời lấy từ tốc độ GPS hiện tại. Đạp xe đọc môn, tổng kilomet và tốc độ hiện tại theo km/h. Nếu GPS chưa cho tốc độ hợp lệ, giọng đọc nói rõ chỉ số hiện tại chưa xác định thay vì dùng pace trung bình.
+- Khi service được khôi phục hoặc người dùng bật tính năng giữa buổi, các mốc cũ không bị phát lại. Khi một cạnh nối sau mất GPS vượt nhiều mốc, từng mốc mới được đưa vào hàng đợi theo thứ tự.
+- Màn Record và Cá nhân cùng mở cài đặt bật/tắt, hiển thị trạng thái và có nút thử giọng tiếng Việt. Audio Coach vẫn theo gate dùng thử/Premium hiện có; Free sau trial không phát giọng.
+- Chỉ kiểm tra tĩnh theo `AGENTS.md`; chưa compile, chạy unit test, thử TextToSpeech tiếng Việt khi màn hình tắt hoặc build APK.
+
+## Bản đồ ngoại tuyến và ảnh đại diện (chưa build/test)
+
+- Mục Cá nhân → Bản đồ ngoại tuyến và nút bản đồ ở màn Record nay mở trình quản lý vùng thật. Người dùng kéo bản đồ chọn tâm, đặt tên, chọn bán kính 2–12 km rồi tải dữ liệu zoom 8–16 cho cả giao diện sáng và tối.
+- Vùng MapLibre được lưu trong cơ sở dữ liệu/cache riêng của ứng dụng và tự được renderer dùng lại khi mất mạng. Danh sách vùng hiển thị tiến độ, dung lượng tài nguyên đã xử lý; hỗ trợ tạm dừng, tiếp tục và xác nhận xóa. Tải tiếp tục trong tiến trình ứng dụng khi rời màn quản lý.
+- Theo Terms OpenFreeMap cập nhật 19/12/2026, mỗi lượt offline phải tối đa 3.000 tile và 50 MB, dùng downloader MapLibre mặc định và User-Agent định danh ứng dụng. Code đặt tile limit 3.000, tự dừng region ở ngưỡng an toàn 48 MB; MapLibre 13.8.1 mặc định tạo User-Agent gồm package/version Kinetra. Nguồn: https://openfreemap.org/tos/ và https://openfreemap.org/quick_start/ .
+- Tâm mặc định lấy điểm cuối của buổi tập gần nhất nếu có; nếu chưa có tuyến, bản đồ mở ở toàn cảnh Việt Nam để người dùng tự kéo chọn. Không tạo nguồn vị trí/GPS thứ hai và không đưa tọa độ vùng vào core hoặc dịch vụ tracking.
+- Mục Đổi ảnh dùng picker hệ thống nên không cần quyền đọc toàn bộ thư viện. Ảnh được đọc theo EXIF, xoay đúng hướng, crop vuông giữa, giảm tối đa 768×768 JPEG rồi lưu app-private bằng thay tệp nguyên tử. Trang chủ và Cá nhân đọc cùng tệp; ảnh mất khi gỡ ứng dụng như dữ liệu cục bộ hiện tại.
+- Đã đối chiếu trực tiếp chữ ký `OfflineManager`, `OfflineRegion`, status/observer và `OfflineTilePyramidRegionDefinition` trong AAR MapLibre 13.8.1 cục bộ; `git diff --check` đạt. Chưa compile, chạy test, tải tile thật, thử tắt mạng hoặc đo dung lượng theo quy tắc `AGENTS.md`.
+
+## Camera review và media viewer (chưa build/test)
+
+- Màn camera trước khi chụp/quay đã thay layout chức năng tạm bằng bố cục bám `camera-ui.html`: nền đen, nút quay lại tròn, preview 358:448 bo 44dp, flash nổi, tab Ảnh/Video, shutter tròn và nút đổi camera. Bỏ chữ “GPS vẫn ghi”, slider zoom và dãy nút chữ khỏi màn chính.
+- Video dùng trạng thái/nút đỏ theo mẫu, hiển thị bộ đếm và vòng tiến độ, tự dừng ở 15 giây rồi chuyển sang bước duyệt; microphone được dùng khi đã cấp quyền hoặc được hỏi khi chọn Video.
+- Ảnh và video mới chụp không còn được hoàn tất ngay trong callback CameraX. Camera mở bước duyệt theo `camera-ui.html`, xem trước tệp thật và chỉ gọi hoàn tất media khi người dùng bấm dấu kiểm.
+- Dấu X, mũi tên quay lại và nút Back ở bước duyệt đều hủy reservation và xóa tệp app-private; video có player xem lại trước khi xác nhận.
+- Album và viewer media chừa toàn bộ safe drawing inset của thiết bị, giữ hàng thông tin/điều hướng/“Chèn kết quả” phía trên thanh điều hướng thay vì bị cắt.
+- Viewer/album ràng buộc nội dung theo đúng chiều cao sheet trước khi cấp `weight` cho ảnh và áp navigation inset trực tiếp vào Column; ảnh không còn đẩy metadata/hàng nút vượt khỏi đáy rồi bị Surface clip.
+- Bỏ `FLAG_SECURE` khỏi camera, lịch/chi tiết buổi tập và đặt dialog album/viewer thành `SecureOff`, nên các màn này cho phép chụp/ghi màn hình theo cài đặt hệ thống.
+- Thay đổi này mới được kiểm tra tĩnh (`git diff --check`), chưa compile, chạy test hoặc build APK theo `AGENTS.md`.
+
+## Nối lại GPS và zoom ảnh tuyến (chưa build/test)
+
+- Khi đang Recording và GPS mất/cho fix yếu, core giữ điểm tốt cuối. Fix tốt đầu tiên khi tín hiệu trở lại được nối bằng cạnh thẳng nếu tốc độ suy ra không vượt trần của môn; Pause/Resume, recovery, đổi thiết bị GPS và cạnh nhảy quá tốc độ vẫn ngắt segment.
+- Cạnh hợp lệ được cộng vào distance, moving time, vận tốc/pace trung bình, kcal và split. Một cạnh dài có thể hoàn tất nhiều split; không dùng tốc độ tức thời của fix mới để đại diện cho toàn khoảng mất tín hiệu.
+- Ảnh tuyến đã lưu hỗ trợ pinch 1×–4×, kéo khi đang phóng to và nút về toàn tuyến. Một ngón ở mức 1× vẫn dành cho cuộn màn hình; marker ảnh phóng/kéo cùng tuyến.
+- Ba ca Rust mới/được sửa bao phủ nối qua fix yếu, trạng thái đứng yên trước khi mất GPS, distance/moving time/segment và nhiều split. Chưa chạy vì môi trường hiện không có `cargo`; chưa compile hoặc build Gradle theo `AGENTS.md`.
+
+## Thanh điều hướng chỉ còn icon (chưa build/test)
+
+- Bỏ nhãn hiển thị dưới cả năm mục Trang chủ, Lịch, Ghi, Thống kê và Cá nhân; giữ nguyên vùng bấm, màu trạng thái chọn và nút Ghi nổi.
+- Tên từng mục vẫn được gắn vào icon làm mô tả trợ năng. Thay đổi chỉ được kiểm tra tĩnh, chưa compile hoặc build APK theo `AGENTS.md`.
+
 **Cập nhật build:** APK debug M3/M5 đã build thành công, signature/zipalign đạt; không chạy test/lint hoặc cài app. Sau đó đã sửa popup quyền lần mở đầu, **phần quyền chưa compile/build lại**. Xem [BUILD_REPORT.md](BUILD_REPORT.md). Các ghi chú “chưa build” của M3/M5 bên dưới mô tả thời điểm triển khai trước lần build này; nghiệm thu chức năng và test vẫn chưa làm.
 
 ## Popup quyền lần mở đầu (sau APK M3/M5, chưa build lại)
@@ -57,7 +98,7 @@
 - Khi khởi tạo/tải bản đồ lỗi, giữ chế độ vẽ tuyến GPS và nút thử lại; không thay đổi tracking service hoặc chờ mạng để bắt đầu tập.
 - MapView theo lifecycle của màn hình, dừng renderer khi app ra nền; không bật nguồn GPS thứ hai. Panel Live đo chiều cao để không che credit bản đồ.
 - Credit/liên kết OSM và OpenMapTiles hiện ngắn rồi thu gọn theo cập nhật ở trên; giữ dialog attribution của SDK. Screenshot fixture chủ động tắt native renderer, nên ảnh fixture không dùng để xác minh bản đồ đường phố.
-- Chưa có tải vùng offline, popup vùng ở lần tập thứ hai, quản lý dung lượng hoặc nghiệm thu GPU/16 KiB của SDK mới.
+- Đã có mã tải/xóa/tạm dừng vùng offline và báo dung lượng tài nguyên theo vùng như phần cập nhật đầu tài liệu. Chưa có popup gợi ý ở lần tập thứ hai, giới hạn tổng dung lượng toàn ứng dụng hoặc nghiệm thu GPU/16 KiB của SDK mới.
 
 Nguồn đã đối chiếu: [MapLibre Android](https://maplibre.org/maplibre-native/android/examples/getting-started/), [OpenFreeMap quick start](https://openfreemap.org/quick_start/), [OpenFreeMap attribution/usage](https://openfreemap.org/). Provider nhận các yêu cầu tile theo vùng đang xem; app không gửi lịch sử hoặc toàn bộ tuyến GPS cho provider. Nguồn bản đồ công cộng không có SLA.
 

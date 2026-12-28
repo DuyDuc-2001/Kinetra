@@ -92,7 +92,9 @@ impl State {
         if gps_lost {
             self.snapshot.gps_quality = GpsQuality::Lost;
             self.snapshot.speed_mps = None;
-            self.break_route();
+            // Keep the last trusted fix while the same recording continues. A later
+            // trusted fix can validate and account for the straight gap edge. Pause,
+            // recovery and device changes still clear the anchor explicitly.
         }
         self.snapshot.revision += 1;
         self.refresh();
@@ -189,10 +191,10 @@ impl State {
         {
             self.snapshot.gps_quality = GpsQuality::Weak;
             self.snapshot.speed_mps = None;
-            self.break_route();
+            // A weak callback is not an endpoint, but it must not discard the last
+            // trusted fix. The next good fix still has to pass the implied-speed gate.
             return Ok(None);
         }
-        let previous_fix_ms = self.last_fix_ms;
         self.last_fix_ms = Some(sample.mono_ms);
         self.snapshot.gps_quality = if sample.accuracy_m <= 10.0 {
             GpsQuality::Good
@@ -207,15 +209,17 @@ impl State {
         let mut dt = 0;
         let mut speed = sample.speed_mps;
         let mut hold_anchor = false;
+        let mut bridged_gap = false;
         if let Some(previous) = &self.anchor {
             dt = sample.mono_ms - previous.mono_ms;
             if dt <= 0 {
                 return Ok(None);
             }
-            if previous.device_id != sample.device_id || dt > GPS_TIMEOUT_MS {
+            if previous.device_id != sample.device_id {
                 self.break_route();
                 dt = 0;
             } else {
+                bridged_gap = dt > GPS_TIMEOUT_MS;
                 edge = distance(
                     previous.latitude,
                     previous.longitude,
@@ -229,7 +233,14 @@ impl State {
                     self.break_route();
                     return Ok(None);
                 }
-                speed = speed.or(Some(implied));
+                // Device speed describes the new fix, not the unobserved interval.
+                // Across a GPS outage use the endpoint average for both validation
+                // and moving-time accounting.
+                speed = if bridged_gap {
+                    Some(implied)
+                } else {
+                    speed.or(Some(implied))
+                };
                 if sample.speed_mps.is_none()
                     && edge < ((previous.accuracy_m + sample.accuracy_m) / 2.0).clamp(2.0, 10.0)
                 {
@@ -251,8 +262,8 @@ impl State {
             let moving_before = self.snapshot.moving_ms;
             self.snapshot.distance_m += edge;
             self.snapshot.moving_ms += dt;
-            let next_boundary = (self.snapshot.splits.len() + 1) as f64 * 1000.0;
-            if edge > 0.0 && self.snapshot.distance_m >= next_boundary {
+            let mut next_boundary = (self.snapshot.splits.len() + 1) as f64 * 1000.0;
+            while edge > 0.0 && self.snapshot.distance_m >= next_boundary {
                 let fraction = (next_boundary - before) / edge;
                 let at = moving_before + (dt as f64 * fraction).round() as i64;
                 self.snapshot.splits.push(Split {
@@ -261,6 +272,7 @@ impl State {
                     moving_ms: at - self.split_moving_ms,
                 });
                 self.split_moving_ms = at;
+                next_boundary = (self.snapshot.splits.len() + 1) as f64 * 1000.0;
             }
         }
         self.snapshot.speed_mps = speed;
@@ -275,7 +287,9 @@ impl State {
             return Ok(None);
         }
         if moving && self.route_break_pending {
-            self.segment += 1;
+            if !bridged_gap {
+                self.segment += 1;
+            }
             self.route_break_pending = false;
         }
         Ok(Some(RoutePoint {
