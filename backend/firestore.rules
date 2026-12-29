@@ -1,0 +1,7 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Commerce is only accessible through authenticated server functions.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,9 @@
+# Copy to android/commerce.properties (ignored by Git).
+# Public app configuration from your own Firebase/Meta consoles.
+# Do not put service-account JSON/private keys or Facebook App Secret here.
+firebase_api_key=
+firebase_app_id=
+firebase_project_id=
+google_web_client_id=
+facebook_app_id=
+facebook_client_token=

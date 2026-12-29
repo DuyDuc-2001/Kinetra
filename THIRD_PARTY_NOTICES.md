@@ -30,3 +30,16 @@ Giữ nguyên toàn bộ notice font/icon từ tài liệu người dùng trong 
 `core/deny.toml` cố ý chưa cho phép MPL-2.0 để kiểm tra license chặn ở bước review UniFFI. Không đổi deny rule thành pass nếu chưa có kết luận. Mã sinh UniFFI chứa khai báo MPL; cần thu thập source/notice và xác định nghĩa vụ đối với phần được phân phối.
 
 Lệnh lập danh mục Rust: `cargo metadata --manifest-path core/Cargo.toml --locked --format-version 1`. Lệnh Android: `android/gradlew -p android :app:dependencies`. Các báo cáo đã chạy nằm trong `docs/`.
+
+## Commerce integration — source added 29/12/2026, Android dependencies not resolved/built
+
+| Component | Version | Review status |
+|---|---|---|
+| Firebase Android Auth / Functions / App Check | BoM 35.3.0 | Collect SDK/transitive notices and privacy disclosures before release |
+| AndroidX Credentials | 1.3.0 | Apache-2.0; new source integration not compiled |
+| Google ID library | 1.1.1 | Review POM/Google SDK terms and notices |
+| Google Play Billing | 8.3.0 | Google SDK terms; verify version eligibility at submission |
+| Meta Facebook Login | 18.1.3 | Facebook Platform License; review permissions, terms and data disclosures |
+| Firebase Admin / Functions / googleapis (backend only) | Exact versions in backend/functions/package-lock.json | Dependencies installed with lifecycle scripts disabled; collect transitive license inventory before deployment |
+
+No Meta App Secret or service-account private key is embedded in Android. Facebook automatic app-event logging and advertising-ID collection are disabled in this integration.

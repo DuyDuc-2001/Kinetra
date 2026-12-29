@@ -1,3 +1,7 @@
+## Commerce source implementation — 29/12/2026 (not built/deployed)
+
+Google/Facebook sign-in SDK wiring, five Play products from the plan, membership/restore UI, Firebase Functions purchase verification/acknowledgement/RTDN/reconciliation, transactional four-person Family, and bounded verified-access bridge into Rust. No phone/SMS. 17 backend policy tests pass on Node 24; JS module import/syntax and Kotlin/XML/Rust static checks performed. Android/Rust integration not compiled; no real provider/payment/Firestore concurrency test. Deployment targets Node 22 and needs validation there. Project credentials, final Play package, product setup and actual deployment are still required. Local diary is pinned to its first signed-in account; multi-account migration/cloud sync and authoritative server trial are not implemented. See [COMMERCE_SETUP.md](COMMERCE_SETUP.md).
+
 # Trạng thái triển khai — cập nhật offline 29/12/2026
 
 **Plan controls mới đã triển khai sau APK:** Start chỉ ở nút lớn; nav giữa dùng activity/chỉ điều hướng; audio có switch trực tiếp ở Record/Cá nhân và gear/Thử giọng. **Chưa compile/build/test**; [START_AND_AUDIO_CONTROLS.md](START_AND_AUDIO_CONTROLS.md).

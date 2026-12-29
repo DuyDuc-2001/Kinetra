@@ -57,6 +57,7 @@ internal fun KinetraAppScreen(
     var goalText by remember { mutableStateOf("") }
     var info by remember { mutableStateOf<Pair<String, String>?>(null) }
     var licenses by remember { mutableStateOf(false) }
+    var membershipVisible by rememberSaveable { mutableStateOf(false) }
     var offlineMapsVisible by rememberSaveable { mutableStateOf(false) }
     var audioSettingsVisible by rememberSaveable { mutableStateOf(false) }
     var audioEnabled by remember { mutableStateOf(AudioCoachPreferences.isEnabled(context)) }
@@ -262,7 +263,9 @@ internal fun KinetraAppScreen(
                         avatarRevision = avatarRevision, onEditProfile = { profileEditorVisible = true },
                         onOfflineMaps = { offlineMapsVisible = true },
                         audioEnabled = audioEnabled, onAudio = { audioSettingsVisible = true },
-                        onHistory = { showHistory() }, onFeature = ::unavailable, onLicenses = { licenses = true },
+                        onHistory = { showHistory() }, onFeature = { title ->
+                            if (title == tr(R.string.ui_membership_74d02d)) membershipVisible = true else unavailable(title)
+                        }, onAccount = { membershipVisible = true }, onLicenses = { licenses = true },
                         displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) }, onAudioEnabledChange = ::setAudioEnabled)
                 }
             }
@@ -286,6 +289,7 @@ internal fun KinetraAppScreen(
             text = { Text(tr(R.string.location_enable_message)) },
             confirmButton = { TextButton(onClick = openLocationSettings) { Text(tr(R.string.location_enable_action)) } },
             dismissButton = { TextButton(onClick = dismissLocationPrompt) { Text(tr(R.string.ui_later_fe71ea)) } })
+        if (membershipVisible) MembershipDialog(repository) { membershipVisible = false }
         if (profileEditorVisible) ProfileEditor(profileName, avatarRevision,
             onClose = { profileEditorVisible = false }, onSaved = { profileEditorVisible = false })
         if (goalEditor) {

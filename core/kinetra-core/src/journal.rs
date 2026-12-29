@@ -11,6 +11,8 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), CoreError> {
         session_id TEXT PRIMARY KEY REFERENCES activities(id), allowed INTEGER NOT NULL);
         INSERT OR IGNORE INTO journal_grants SELECT a.id, a.started_utc_ms < j.started_ms + 259200000
         FROM activities a JOIN journal_access j ON a.user_id=j.user_id;
+        CREATE TABLE IF NOT EXISTS verified_membership (
+        user_id TEXT PRIMARY KEY, lease_until_ms INTEGER NOT NULL, last_seen_ms INTEGER NOT NULL, verified_at_ms INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS media (
         id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES activities(id), kind TEXT NOT NULL,
         captured_ms INTEGER NOT NULL, distance_m REAL NOT NULL, latitude REAL, longitude REAL,
@@ -50,11 +52,28 @@ fn access(db: &Connection, user: &str, utc: i64) -> Result<JournalAccess, CoreEr
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
+    let membership: Option<(i64, i64)> = db
+        .query_row(
+            "SELECT lease_until_ms,last_seen_ms FROM verified_membership WHERE user_id=?1",
+            [user],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let membership_now = utc.max(membership.map(|(_, seen)| seen).unwrap_or(0));
+    let paid = membership
+        .map(|(until, _)| membership_now < until)
+        .unwrap_or(false);
+    if membership.is_some() {
+        db.execute(
+            "UPDATE verified_membership SET last_seen_ms=MAX(last_seen_ms,?1) WHERE user_id=?2",
+            params![membership_now, user],
+        )?;
+    }
     let Some((started, seen)) = times else {
         return Ok(JournalAccess {
             trial_started_utc_ms: None,
             trial_expires_utc_ms: None,
-            can_view_journal: false,
+            can_view_journal: paid,
         });
     };
     let now = utc.max(seen);
@@ -71,7 +90,7 @@ fn access(db: &Connection, user: &str, utc: i64) -> Result<JournalAccess, CoreEr
     Ok(JournalAccess {
         trial_started_utc_ms: Some(started),
         trial_expires_utc_ms: Some(expires),
-        can_view_journal: effective_now < expires,
+        can_view_journal: paid || effective_now < expires,
     })
 }
 
@@ -112,6 +131,39 @@ impl ActivityCore {
 
 #[uniffi::export]
 impl ActivityCore {
+    /// Platform must call only with a verified server response. A short offline lease is
+    /// separate from the local trial and shared by all WAL readers for this diary owner.
+    pub fn apply_verified_membership(
+        &self,
+        lease_until_ms: i64,
+        server_now_ms: i64,
+    ) -> Result<(), CoreError> {
+        if server_now_ms < 0
+            || lease_until_ms < 0
+            || lease_until_ms > server_now_ms.saturating_add(86_400_000)
+        {
+            return Err(CoreError::InvalidInput);
+        }
+        let db = self.lock()?;
+        db.execute(
+            "INSERT INTO verified_membership VALUES(?1,?2,?3,?3)
+            ON CONFLICT(user_id) DO UPDATE SET lease_until_ms=excluded.lease_until_ms,
+            last_seen_ms=MAX(verified_membership.last_seen_ms,excluded.last_seen_ms),
+            verified_at_ms=excluded.verified_at_ms
+            WHERE excluded.verified_at_ms >= verified_membership.verified_at_ms",
+            params![self.user_id, lease_until_ms, server_now_ms],
+        )?;
+        // An upgrade during an existing workout permits capture without restarting it.
+        if access(&db, &self.user_id, server_now_ms)?.can_view_journal {
+            db.execute(
+                "UPDATE journal_grants SET allowed=1 WHERE session_id IN
+                (SELECT id FROM activities WHERE user_id=?1 AND active=1)",
+                [&self.user_id],
+            )?;
+        }
+        Ok(())
+    }
+
     pub fn journal_access(&self, utc_ms: i64) -> Result<JournalAccess, CoreError> {
         let db = self.lock()?;
         access(&db, &self.user_id, utc_ms)

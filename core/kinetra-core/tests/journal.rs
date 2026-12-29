@@ -234,3 +234,41 @@ fn media_ids_cannot_be_file_paths() {
         ));
     }
 }
+
+#[test]
+fn verified_membership_has_a_bounded_lease_without_starting_trial() {
+    let c = core();
+    assert!(!c.journal_access(UTC).unwrap().can_view_journal);
+    c.apply_verified_membership(UTC + 60_000, UTC).unwrap();
+    let access = c.journal_access(UTC).unwrap();
+    assert!(access.can_view_journal);
+    assert!(access.trial_started_utc_ms.is_none());
+    assert!(!c.journal_access(UTC + 60_000).unwrap().can_view_journal);
+    // Rolling back the wall clock cannot resurrect an expired cached grant.
+    assert!(!c.journal_access(UTC).unwrap().can_view_journal);
+    assert!(c.apply_verified_membership(UTC + 86_400_001, UTC).is_err());
+}
+
+#[test]
+fn verified_membership_revokes_access_and_ignores_older_responses() {
+    let c = core();
+    c.apply_verified_membership(UTC + 60_000, UTC).unwrap();
+    c.apply_verified_membership(0, UTC + 1000).unwrap();
+    c.apply_verified_membership(UTC + 60_000, UTC).unwrap();
+    assert!(!c.journal_access(UTC + 1000).unwrap().can_view_journal);
+}
+
+#[test]
+fn membership_expiry_keeps_current_capture_grant_but_not_the_next_workout() {
+    let c = core();
+    start(&c, "trial", UTC, 0);
+    command(&c, "trial", CommandKind::Finish, 1000);
+    let after_trial = UTC + HOURS_72;
+    c.apply_verified_membership(after_trial + 1000, after_trial)
+        .unwrap();
+    start(&c, "paid", after_trial, 2000);
+    assert!(c.can_capture("paid".into(), after_trial + 2000).unwrap());
+    command(&c, "paid", CommandKind::Finish, 3000);
+    start(&c, "free", after_trial + 2000, 4000);
+    assert!(!c.can_capture("free".into(), after_trial + 2000).unwrap());
+}

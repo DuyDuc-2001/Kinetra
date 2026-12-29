@@ -73,7 +73,7 @@ import java.time.YearMonth
     avatarRevision: Long, onEditProfile: () -> Unit, onOfflineMaps: () -> Unit,
     audioEnabled: Boolean, onAudio: () -> Unit, onHistory: () -> Unit,
     onFeature: (String) -> Unit, onLicenses: () -> Unit, displayName: String = tr(R.string.ui_you_40ffd8),
-    onAudioEnabledChange: (Boolean) -> Unit = {}) {
+    onAudioEnabledChange: (Boolean) -> Unit = {}, onAccount: () -> Unit = {}) {
     val context = LocalContext.current
     var languagePicker by rememberSaveable { mutableStateOf(false) }
     val language = AppLanguage.selection(context)
@@ -106,6 +106,7 @@ import java.time.YearMonth
     }
     Spacer(Modifier.height(14.dp))
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {
+        SettingsRow(R.drawable.ic_user_round, tr(R.string.account_title), onAccount)
         SettingsRow(R.drawable.ic_crown, tr(R.string.ui_membership_74d02d), { onFeature(tr(R.string.ui_membership_74d02d)) })
         SettingsRow(R.drawable.ic_grid2x2, tr(R.string.ui_home_screen_widget_70e1d8), { onFeature("Widget") })
         SettingsRow(R.drawable.ic_map, tr(R.string.ui_offline_maps_13bd4b), onOfflineMaps)

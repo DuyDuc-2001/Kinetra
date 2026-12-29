@@ -10,20 +10,24 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import uniffi.kinetra_core.*
 import java.util.UUID
 
 class MainActivity : local.kinetra.app.LocalizedActivity() {
+    private val accounts get() = (application as KinetraApp).accounts
     private val repository get() = (application as KinetraApp).repository
     private var widgetRequest by mutableStateOf<String?>(null)
     private var finishRequest by mutableStateOf<String?>(null)
     private var grantedStart: (() -> Unit)? = null
+    private var entryAccepted by mutableStateOf(false)
     private var initialRequestInFlight = false
     private var locationPromptHandled = false
     private var locationPromptVisible by mutableStateOf(false)
@@ -46,18 +50,44 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
         super.onCreate(savedInstanceState)
         locationPromptHandled = savedInstanceState?.getBoolean("locationPromptHandled") ?: false
         locationPromptVisible = savedInstanceState?.getBoolean("locationPromptVisible") ?: false
+        entryAccepted = getSharedPreferences("installation", MODE_PRIVATE).getBoolean("localEntryAccepted", false)
         finishRequest = intent.getStringExtra("confirmFinish")
         widgetRequest = intent.getStringExtra("widgetSport") ?: if(intent.getBooleanExtra("widgetCurrent",false))"current" else null
-        setContent { KinetraAppScreen(repository, finishRequest, { finishRequest = null }, ::prepareStart, ::sendAction,
+        setContent {
+            val settings = getSharedPreferences("settings", MODE_PRIVATE)
+            val theme = settings.getString("theme", "system")
+            val dark = if (theme == "system") androidx.compose.foundation.isSystemInDarkTheme() else theme == "dark"
+            // Recovery/notification/widget entry must remain reachable without an account.
+            val account by accounts.state.collectAsState()
+            val appState by repository.state.collectAsState()
+            val showApp = account.uid != null || entryAccepted || appState.current != null || finishRequest != null || widgetRequest != null
+            if (!showApp) SideEffect {
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(local.kinetra.app.ui.kinetraWindowBackground(dark).toArgb()))
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
+                }
+            }
+            if (!showApp) local.kinetra.app.ui.KinetraTheme(dark) {
+                local.kinetra.app.ui.LoginScreen(onContinueLocally = {
+                    getSharedPreferences("installation", MODE_PRIVATE).edit().putBoolean("localEntryAccepted", true).apply()
+                    entryAccepted = true
+                }, onGoogle = { accounts.google(this@MainActivity) },
+                    onFacebook = { accounts.facebook(this@MainActivity) }, busy = account.busy,
+                    error = account.error, clearError = accounts::clearError)
+            } else KinetraAppScreen(repository, finishRequest, { finishRequest = null }, ::prepareStart, ::sendAction,
             widgetRequest, { widgetRequest = null },
             showLocationPrompt = locationPromptVisible, dismissLocationPrompt = { locationPromptVisible = false },
             openLocationSettings = ::openLocationSettings, requestPreviewPermission = ::requestPreviewPermission,
             locationRefresh = locationRefresh) }
         lifecycleScope.launch {
+            accounts.state.collect { account ->
+                if (account.uid != null) entryAccepted = true
+            }
+        }
+        lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                // There is currently no login. When auth is added, gate this point
-                // on successful login as well as repository readiness.
                 repository.state.first { it.ready }
+                snapshotFlow { accounts.state.value.uid != null || entryAccepted || repository.state.value.current != null || finishRequest != null || widgetRequest != null }.first { it }
                 requestInitialPermissionsOnce()
                 maybePromptLocation()
             }
@@ -66,6 +96,7 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
     override fun onResume() {
         super.onResume()
         locationRefresh++
+        accounts.refreshAccess()
         maybePromptLocation()
     }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -74,7 +105,8 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
         super.onSaveInstanceState(outState)
     }
     private fun maybePromptLocation() {
-        if (!repository.state.value.ready || initialRequestInFlight || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (!getSharedPreferences("installation", MODE_PRIVATE).getBoolean(INITIAL_PERMISSIONS_REQUESTED, false)) return
+        if ((accounts.state.value.uid == null && !entryAccepted && repository.state.value.current == null && finishRequest == null && widgetRequest == null) || !repository.state.value.ready || initialRequestInFlight || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val manager = getSystemService(LocationManager::class.java)
         val hasGps = manager.allProviders.contains(LocationManager.GPS_PROVIDER)
         val enabled = LocationManagerCompat.isLocationEnabled(manager) && (!hasGps || runCatching { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false))
@@ -94,6 +126,12 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
             runCatching { locationSettings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 android.net.Uri.parse("package:$packageName"))) }
         } else prepareStart(Sport.RUNNING) { locationRefresh++ }
+    }
+
+    @Deprecated("Facebook SDK callback bridge")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        accounts.callbackManager.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onNewIntent(intent: Intent) {

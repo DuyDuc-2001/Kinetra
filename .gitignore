@@ -17,3 +17,11 @@ android/app/src/main/java/uniffi/
 *.apk
 *.aab
 **/__pycache__/
+backend/functions/node_modules/
+backend/.firebase/
+backend/functions/.env*
+!backend/functions/.env.example
+firebase-debug.log
+firestore-debug.log
+android/app/google-services.json
+android/commerce.properties

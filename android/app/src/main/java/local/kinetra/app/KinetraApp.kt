@@ -17,6 +17,7 @@ class KinetraApp : Application() {
     }
     lateinit var repository: ActivityRepository
         private set
+    internal val accounts by lazy { AccountStore(this) }
     internal val offlineMaps by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { local.kinetra.app.ui.OfflineMapStore(this) }
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -194,6 +195,11 @@ class ActivityRepository(context: Context) {
             mutable.value = mutable.value.copy(route = mutable.value.route + batch.points)
         } while (batch.points.size == 1000)
     }
+    fun applyVerifiedMembership(leaseUntil: Long, serverNow: Long) {
+        core.applyVerifiedMembership(leaseUntil, serverNow)
+        refreshJournalAccess()
+    }
+
     fun refreshJournalAccess() {
         if (!mutable.value.ready) return
         mutable.value = mutable.value.copy(journalAccess = core.journalAccess(System.currentTimeMillis()))

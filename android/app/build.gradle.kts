@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val commerceProperties = java.util.Properties().apply {
+    rootProject.file("commerce.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+fun commerceValue(key: String): String = providers.gradleProperty("kinetra.$key")
+    .orElse(commerceProperties.getProperty(key, "")).get()
+
 android {
     namespace = "local.kinetra.app"
     compileSdk = 36
@@ -12,6 +18,12 @@ android {
         applicationId = "local.kinetra.dev"
         minSdk = 26
         targetSdk = 36
+        // Public app identifiers only; service-account keys and Meta App Secret never belong in the APK.
+        listOf("firebase_api_key", "firebase_app_id", "firebase_project_id", "google_web_client_id",
+            "facebook_app_id", "facebook_client_token").forEach { key ->
+            resValue("string", key, commerceValue(key))
+        }
+        resValue("string", "facebook_login_protocol_scheme", "fb" + commerceValue("facebook_app_id"))
         versionCode = 1
         versionName = "0.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -45,6 +57,16 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-functions")
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("com.facebook.android:facebook-login:18.1.3")
+    implementation("com.android.billingclient:billing:8.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.8.2")
     implementation("androidx.compose.material3:material3")
@@ -66,6 +88,7 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testRuntimeOnly("net.java.dev.jna:jna:5.17.0@jar")
