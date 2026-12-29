@@ -30,6 +30,7 @@ internal object AudioCoachPreferences {
 internal class KilometerAudioCoach(context: Context) : TextToSpeech.OnInitListener {
     private val appContext = context.applicationContext
     private var textToSpeech: TextToSpeech? = TextToSpeech(appContext, this)
+    private var voiceLanguage = AppLanguage.locale(appContext).toLanguageTag()
     private var ready = false
     private var closed = false
     private var sessionId: String? = null
@@ -42,7 +43,7 @@ internal class KilometerAudioCoach(context: Context) : TextToSpeech.OnInitListen
             return
         }
         val engine = textToSpeech ?: return
-        val language = engine.setLanguage(Locale("vi", "VN"))
+        val language = engine.setLanguage(AppLanguage.locale(appContext))
         if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
             close()
             return
@@ -58,6 +59,14 @@ internal class KilometerAudioCoach(context: Context) : TextToSpeech.OnInitListen
     }
 
     fun onSnapshot(snapshot: ActivitySnapshot) {
+        val selectedLanguage = AppLanguage.locale(appContext).toLanguageTag()
+        if (ready && selectedLanguage != voiceLanguage) {
+            textToSpeech?.stop()
+            pending.clear()
+            val status = textToSpeech?.setLanguage(AppLanguage.locale(appContext))
+            if (status == TextToSpeech.LANG_MISSING_DATA || status == TextToSpeech.LANG_NOT_SUPPORTED) { close(); return }
+            voiceLanguage = selectedLanguage
+        }
         if (snapshot.sessionId != sessionId) {
             sessionId = snapshot.sessionId
             // On service recovery, do not repeat milestones announced before the restart.
@@ -105,19 +114,19 @@ internal class KilometerAudioCoach(context: Context) : TextToSpeech.OnInitListen
     companion object {
         internal fun milestoneMessage(kilometre: Int, snapshot: ActivitySnapshot): String {
             val intro = when (snapshot.sport) {
-                Sport.RUNNING -> "Bạn đã chạy được $kilometre ki lô mét."
-                Sport.WALKING -> "Bạn đã đi bộ được $kilometre ki lô mét."
-                Sport.CYCLING -> "Bạn đã đạp xe được $kilometre ki lô mét."
+                Sport.RUNNING -> tq(R.plurals.audio_run_distance, kilometre, kilometre)
+                Sport.WALKING -> tq(R.plurals.audio_walk_distance, kilometre, kilometre)
+                Sport.CYCLING -> tq(R.plurals.audio_cycle_distance, kilometre, kilometre)
             }
             val speed = snapshot.speedMps?.takeIf { it.isFinite() && it >= 0.5 }
             return if (snapshot.sport == Sport.CYCLING) {
                 val kilometresPerHour = speed?.times(3.6)
-                if (kilometresPerHour == null) "$intro Tốc độ hiện tại chưa xác định."
-                else "$intro Tốc độ hiện tại ${spokenDecimal(kilometresPerHour)} ki lô mét một giờ."
+                if (kilometresPerHour == null) tr(R.string.ui_your_current_speed_is_unavailable_d8c5bf, intro)
+                else tr(R.string.ui_your_current_speed_is_kilometres_per_hour_03da08, intro, spokenDecimal(kilometresPerHour))
             } else {
                 val secondsPerKilometre = speed?.let { 1_000.0 / it }
-                if (secondsPerKilometre == null) "$intro Pace hiện tại chưa xác định."
-                else "$intro Pace hiện tại ${spokenPace(secondsPerKilometre)} mỗi ki lô mét."
+                if (secondsPerKilometre == null) tr(R.string.ui_your_current_pace_is_unavailable_1fe07d, intro)
+                else tr(R.string.ui_your_current_pace_is_per_kilometre_000834, intro, spokenPace(secondsPerKilometre))
             }
         }
 
@@ -125,10 +134,10 @@ internal class KilometerAudioCoach(context: Context) : TextToSpeech.OnInitListen
             var engine: TextToSpeech? = null
             engine = TextToSpeech(context.applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
-                    val language = engine?.setLanguage(Locale("vi", "VN"))
+                    val language = engine?.setLanguage(AppLanguage.locale(context))
                     if (language != TextToSpeech.LANG_MISSING_DATA && language != TextToSpeech.LANG_NOT_SUPPORTED) {
                         engine?.speak(
-                            "Audio Coach đã sẵn sàng. Bạn đã đi được 1 ki lô mét. Pace hiện tại 6 phút mỗi ki lô mét.",
+                            tr(R.string.ui_audio_coach_is_ready_you_have_covered_1_kilometr_c93cd3),
                             TextToSpeech.QUEUE_FLUSH,
                             null,
                             "kinetra-audio-preview",
@@ -147,14 +156,15 @@ internal class KilometerAudioCoach(context: Context) : TextToSpeech.OnInitListen
             val totalSeconds = value.coerceIn(1.0, 3_599.0).roundToInt()
             val minutes = totalSeconds / 60
             val seconds = totalSeconds % 60
-            return if (seconds == 0) "$minutes phút" else "$minutes phút $seconds giây"
+            val minuteText = tq(R.plurals.duration_minutes, minutes, minutes)
+            return if (seconds == 0) minuteText else "$minuteText ${tq(R.plurals.duration_seconds, seconds, seconds)}"
         }
 
         private fun spokenDecimal(value: Double): String {
             val rounded = (value * 10).roundToInt()
             val whole = rounded / 10
             val decimal = rounded % 10
-            return if (decimal == 0) whole.toString() else "$whole phẩy $decimal"
+            return if (decimal == 0) whole.toString() else tr(R.string.ui_point_00ec0a, whole, decimal)
         }
     }
 }

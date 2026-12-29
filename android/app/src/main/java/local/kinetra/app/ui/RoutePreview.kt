@@ -1,5 +1,8 @@
 package local.kinetra.app.ui
 
+import local.kinetra.app.tr
+import local.kinetra.app.label
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -28,6 +31,12 @@ import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import uniffi.kinetra_core.Sport
+import androidx.compose.ui.Alignment
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
@@ -46,6 +55,11 @@ import kotlin.coroutines.resume
 
 /** Durable, bounded-resolution images. Reading history never starts a renderer/network request. */
 internal data class PreviewBounds(val west: Double, val north: Double, val east: Double, val south: Double)
+internal fun routePreviewKey(session: String, dark: Boolean): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(session.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+    return "$digest-v2-${if (dark) "dark" else "light"}"
+}
 private data class CapturedPreview(val bitmap: Bitmap, val bounds: PreviewBounds)
 
 internal object RoutePreviewStore {
@@ -55,28 +69,39 @@ internal object RoutePreviewStore {
     private val mutableRevision = MutableStateFlow(0L)
     val revision = mutableRevision.asStateFlow()
 
-    private fun imageFile(context: Context, session: String): File {
-        val key = MessageDigest.getInstance("SHA-256").digest(session.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(context.filesDir, "route-previews/$key.jpg")
-    }
-    suspend fun read(context: Context, session: String): Bitmap? = withContext(Dispatchers.IO) {
-        memory.get(session) ?: runCatching {
-            BitmapFactory.decodeFile(imageFile(context, session).absolutePath)?.also { memory.put(session, it) }
+    private val snapshots = Mutex()
+    private fun imageFile(context: Context, session: String, dark: Boolean) =
+        File(context.filesDir, "route-previews/${routePreviewKey(session, dark)}.jpg")
+
+    private fun metadata(context: Context, session: String, dark: Boolean): JSONObject? = runCatching {
+        val json = JSONObject(File(imageFile(context, session, dark).path + ".json").readText())
+        json.takeIf { it.getInt("format") == 2 && it.getBoolean("dark") == dark }
+    }.getOrNull()
+
+    suspend fun read(context: Context, session: String, dark: Boolean): Bitmap? = withContext(Dispatchers.IO) {
+        val key = routePreviewKey(session, dark)
+        if (metadata(context, session, dark) == null) return@withContext null
+        memory.get(key) ?: runCatching {
+            BitmapFactory.decodeFile(imageFile(context, session, dark).absolutePath)?.also { memory.put(key, it) }
         }.getOrNull()
     }
 
-    suspend fun readBounds(context: Context, session: String): PreviewBounds? = withContext(Dispatchers.IO) {
+    suspend fun readBounds(context: Context, session: String, dark: Boolean): PreviewBounds? = withContext(Dispatchers.IO) {
         runCatching {
-            val json = JSONObject(File(imageFile(context, session).path + ".json").readText())
+            val json = metadata(context, session, dark) ?: return@withContext null
             PreviewBounds(json.getDouble("west"), json.getDouble("north"), json.getDouble("east"), json.getDouble("south"))
         }.getOrNull()
     }
 
     /** Called once during Finish, independently of committing the workout to SQLite. */
-    suspend fun create(context: Context, session: String, points: List<RoutePoint>) {
-        val file = imageFile(context, session)
-        if (withContext(Dispatchers.IO) { file.exists() }) return
+    suspend fun create(context: Context, session: String, points: List<RoutePoint>) = snapshots.withLock {
+        // Two bounded snapshots at Finish; browsing history only reads the matching local file.
+        for (dark in listOf(false, true)) createVariant(context, session, points, dark)
+    }
+
+    private suspend fun createVariant(context: Context, session: String, points: List<RoutePoint>, dark: Boolean) {
+        val file = imageFile(context, session, dark)
+        if (withContext(Dispatchers.IO) { file.exists() && metadata(context, session, dark) != null }) return
         val coordinates = points.mapNotNull { it.mapPoint() }.map { LatLng(it.latitude(), it.longitude()) }
         if (coordinates.isEmpty()) return
         val captured = withContext(Dispatchers.Main.immediate) {
@@ -85,7 +110,7 @@ internal object RoutePreviewStore {
                     var renderer: MapSnapshotter? = null
                     try {
                         MapLibre.getInstance(context.applicationContext)
-                        val builder = Style.Builder().fromUri("https://tiles.openfreemap.org/styles/positron")
+                        val builder = Style.Builder().fromUri(if (dark) DARK_MAP_STYLE else LIGHT_MAP_STYLE)
                             .withSources(
                                 GeoJsonSource("preview-route", routeLineFeatures(points)),
                                 GeoJsonSource("preview-start", pointFeatures(points.firstOrNull()?.mapPoint())),
@@ -102,7 +127,7 @@ internal object RoutePreviewStore {
                                     circleColor("#1263FA"), circleRadius(6f), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2f)),
                             )
                         val options = MapSnapshotter.Options(768, 432).withPixelRatio(1f)
-                            .withStyleBuilder(builder).withLogo(false).withAttribution(true)
+                            .withStyleBuilder(builder).withLogo(false).withAttribution(false)
                             .withPadding(36, 36, 36, 48)
                         val latSpan = coordinates.maxOf { it.latitude } - coordinates.minOf { it.latitude }
                         val lonSpan = coordinates.maxOf { it.longitude } - coordinates.minOf { it.longitude }
@@ -144,7 +169,7 @@ internal object RoutePreviewStore {
                     temporary.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)) }
                     check(temporary.renameTo(file))
                     val bounds = captured.bounds
-                    val json = JSONObject().put("west", bounds.west).put("north", bounds.north).put("east", bounds.east).put("south", bounds.south)
+                    val json = JSONObject().put("format", 2).put("dark", dark).put("west", bounds.west).put("north", bounds.north).put("east", bounds.east).put("south", bounds.south)
                     val boundsFile = File(file.path + ".json")
                     val boundsTemporary = File(boundsFile.path + ".tmp")
                     try {
@@ -160,27 +185,34 @@ internal object RoutePreviewStore {
 
 /** Local image only, with a GPS-only fallback for old workouts or failed snapshot creation. */
 @Composable
-internal fun SavedRoutePreview(session: String, points: List<RoutePoint>, modifier: Modifier = Modifier,
+internal fun SavedRoutePreview(session: String, points: List<RoutePoint>, sport: Sport, modifier: Modifier = Modifier,
     media: List<MediaItem> = emptyList(), onMedia: (MediaItem) -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val revision by RoutePreviewStore.revision.collectAsState()
+    val dark = LocalKinetraDarkTheme.current
+    val key = remember(session, dark) { routePreviewKey(session, dark) }
     val fixture = LocalInspectionMode.current || !LocalNativeMapsEnabled.current
-    val image by produceState<Pair<String, Bitmap>?>(null, session, revision, fixture) {
+    val image by produceState<Pair<String, Bitmap>?>(null, key, revision, fixture) {
         value = null
-        if (!fixture) value = RoutePreviewStore.read(context, session)?.let { session to it }
+        if (!fixture) value = RoutePreviewStore.read(context, session, dark)?.let { key to it }
     }
-    val bounds by produceState<Pair<String, PreviewBounds>?>(null, session, revision, fixture) {
+    val bounds by produceState<Pair<String, PreviewBounds>?>(null, key, revision, fixture) {
         value = null
-        if (!fixture) value = RoutePreviewStore.readBounds(context, session)?.let { session to it }
+        if (!fixture) value = RoutePreviewStore.readBounds(context, session, dark)?.let { key to it }
     }
     var zoom by remember(session) { mutableFloatStateOf(1f) }
     var pan by remember(session) { mutableStateOf(Offset.Zero) }
     var viewport by remember(session) { mutableStateOf(IntSize.Zero) }
     BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds().onSizeChanged { viewport = it }) {
-        val bitmap = image?.takeIf { it.first == session }?.second
+        val bitmap = image?.takeIf { it.first == key }?.second
         val width = maxWidth.value.toDouble()
         val height = maxHeight.value.toDouble()
-        val projection = bounds?.takeIf { it.first == session }?.second
+        val projection = bounds?.takeIf { it.first == key }?.second
+        val endpoint = points.lastOrNull { it.mapPoint() != null }
+        val endpointLocation = endpoint?.let {
+            if (bitmap != null && projection != null) previewPosition(it.latitude, it.longitude, projection, width, height)
+            else if (bitmap == null) fallbackPosition(it.latitude, it.longitude, points, width, height) else null
+        }
         Box(Modifier.fillMaxSize().graphicsLayer {
             scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y
         }.pointerInput(session, viewport) {
@@ -206,24 +238,33 @@ internal fun SavedRoutePreview(session: String, points: List<RoutePoint>, modifi
                 }
             }
         }) {
-            if (bitmap != null) Image(bitmap.asImageBitmap(), "Tuyến đường đã lưu", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            else RouteFallback(points, Modifier.fillMaxSize(), showHint = false, emptyLabel = "Chưa có tuyến GPS")
+            if (bitmap != null) Image(bitmap.asImageBitmap(), tr(R.string.ui_saved_route_efb6df), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            else RouteFallback(points, Modifier.fillMaxSize(), showHint = false, emptyLabel = tr(R.string.ui_no_gps_route_yet_2133bd))
             media.filter { it.latitude != null && it.longitude != null }.forEach { item ->
                 val location = if (bitmap != null && projection != null) {
                     previewMediaPosition(item, projection, width, height)
                 } else if (bitmap == null) fallbackMediaPosition(item, points, width, height) else null
-                location?.let { (x, y) ->
+                location?.takeIf { markerIsSeparateFromEndpoint(it, endpointLocation) }?.let { (x, y) ->
                     IconButton(onClick = { onMedia(item) }, modifier = Modifier.offset((x - 22).dp, (y - 22).dp).size(44.dp)) {
                         Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
-                            Glyph(R.drawable.ic_camera, "Mở khoảnh khắc tại vị trí này", Modifier.padding(4.dp).size(16.dp), Color.White)
+                            Glyph(R.drawable.ic_camera, tr(R.string.ui_open_moment_at_this_location_d3bf20), Modifier.padding(4.dp).size(16.dp), Color.White)
                         }
                     }
                 }
             }
+            endpointLocation?.let { (x, y) ->
+                // The final GPS position represents the sport, never a photo/camera action.
+                Box(Modifier.offset((x - 18).dp, (y - 18).dp).size(36.dp)) {
+                    Surface(Modifier.fillMaxSize(), shape = CircleShape, color = ActionBlue, border = BorderStroke(2.dp, Color.White)) {
+                        Glyph(sport.icon(), sport.label(), Modifier.padding(6.dp).size(20.dp), Color.White)
+                    }
+                }
+            }
         }
+        if (bitmap != null) MapAttributionControl(Modifier.align(Alignment.BottomEnd).padding(4.dp))
         if (zoom > 1.01f) IconButton(onClick = { zoom = 1f; pan = Offset.Zero }, modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp)) {
             Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .9f)) {
-                Glyph(R.drawable.ic_navigation, "Về toàn tuyến", Modifier.padding(7.dp).size(17.dp), MaterialTheme.colorScheme.primary)
+                Glyph(R.drawable.ic_navigation, tr(R.string.ui_fit_whole_route_0c0144), Modifier.padding(7.dp).size(17.dp), MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -233,7 +274,12 @@ private fun mercator(latitude: Double) = kotlin.math.ln(kotlin.math.tan(Math.PI 
 
 internal fun previewMediaPosition(item: MediaItem, bounds: PreviewBounds, width: Double, height: Double): Pair<Double, Double>? {
     val latitude = item.latitude ?: return null
-    var longitude = item.longitude ?: return null
+    val longitude = item.longitude ?: return null
+    return previewPosition(latitude, longitude, bounds, width, height)
+}
+
+internal fun previewPosition(latitude: Double, inputLongitude: Double, bounds: PreviewBounds, width: Double, height: Double): Pair<Double, Double>? {
+    var longitude = inputLongitude
     var east = bounds.east
     if (east < bounds.west) east += 360
     while (longitude < bounds.west) longitude += 360
@@ -251,6 +297,10 @@ internal fun previewMediaPosition(item: MediaItem, bounds: PreviewBounds, width:
 internal fun fallbackMediaPosition(item: MediaItem, points: List<RoutePoint>, width: Double, height: Double): Pair<Double, Double>? {
     val latitude = item.latitude ?: return null
     val longitude = item.longitude ?: return null
+    return fallbackPosition(latitude, longitude, points, width, height)
+}
+
+internal fun fallbackPosition(latitude: Double, longitude: Double, points: List<RoutePoint>, width: Double, height: Double): Pair<Double, Double>? {
     if (points.isEmpty() || width <= 64 || height <= 64) return null
     val first = points.first().longitude
     val cos = kotlin.math.cos(Math.toRadians(points.map { it.latitude }.average())).coerceAtLeast(.01)
@@ -267,3 +317,6 @@ internal fun fallbackMediaPosition(item: MediaItem, points: List<RoutePoint>, wi
     val py = (height - (maxY - minY) * scale) / 2 + (-latitude - minY) * scale
     return if (px in 0.0..width && py in 0.0..height) px to py else null
 }
+
+internal fun markerIsSeparateFromEndpoint(location: Pair<Double, Double>, endpoint: Pair<Double, Double>?): Boolean =
+    endpoint == null || kotlin.math.hypot(location.first - endpoint.first, location.second - endpoint.second) >= 44.0

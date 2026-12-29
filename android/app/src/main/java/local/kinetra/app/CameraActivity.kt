@@ -12,6 +12,7 @@ import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,18 +49,18 @@ import local.kinetra.app.ui.KinetraTheme
 import uniffi.kinetra_core.*
 
 /** Explicit, non-exported camera entry. GPS stays owned by TrackingService. */
-class CameraActivity : ComponentActivity() {
+class CameraActivity : local.kinetra.app.LocalizedActivity() {
     private val repository get() = (application as KinetraApp).repository
     private var cameraAllowed by mutableStateOf(false)
     private var audioAllowed by mutableStateOf(false)
     private var permissionMessage by mutableStateOf<String?>(null)
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         cameraAllowed = it
-        if (!it) permissionMessage = "Chưa có quyền camera. Buổi tập vẫn đang được ghi."
+        if (!it) permissionMessage = tr(R.string.ui_camera_permission_is_missing_your_workout_is_sti_41f78f)
     }
     private val audioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         audioAllowed = it
-        if (!it) permissionMessage = "Chưa có quyền microphone. Bạn vẫn có thể quay không âm thanh."
+        if (!it) permissionMessage = tr(R.string.ui_microphone_permission_is_missing_you_can_still_r_cc2f75)
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,13 +84,13 @@ class CameraActivity : ComponentActivity() {
                 when {
                     eligible == null -> Column(Modifier.fillMaxSize().padding(24.dp)) { CircularProgressIndicator() }
                     eligible != true -> Column(Modifier.fillMaxSize().padding(24.dp)) {
-                        Text("Camera chỉ mở trong buổi tập có quyền dùng thử/Premium.")
-                        Button(onClick = ::finish) { Text("Quay lại") }
+                        Text(tr(R.string.ui_the_camera_is_only_available_during_an_eligible_d3879c))
+                        Button(onClick = ::finish) { Text(tr(R.string.ui_back_8a09e0)) }
                     }
                     !cameraAllowed -> Column(Modifier.fillMaxSize().padding(24.dp)) {
-                        Text(permissionMessage ?: "Cho phép camera để chụp ảnh trong buổi tập. Tracking vẫn tiếp tục.")
-                        Button(onClick = { cameraPermission.launch(Manifest.permission.CAMERA) }) { Text("Cấp quyền camera") }
-                        TextButton(onClick = ::finish) { Text("Quay lại buổi tập") }
+                        Text(permissionMessage ?: tr(R.string.ui_allow_camera_access_to_take_workout_photos_track_4ea392))
+                        Button(onClick = { cameraPermission.launch(Manifest.permission.CAMERA) }) { Text(tr(R.string.ui_allow_camera_access_736c6b)) }
+                        TextButton(onClick = ::finish) { Text(tr(R.string.ui_back_to_workout_af48e4)) }
                     }
                     else -> SessionCamera(repository, session, audioAllowed,
                         onAudioNeeded = { if (!audioAllowed) {
@@ -157,7 +158,7 @@ private fun SessionCamera(repository: ActivityRepository, session: String, audio
                         camera = provider.bindToLifecycle(owner, selector, preview, capture)
                     }
                     flash = false
-                } catch (_: Exception) { message = "Không mở được camera này. Hãy thử camera khác hoặc quay lại buổi tập." }
+                } catch (_: Exception) { message = tr(R.string.ui_could_not_open_this_camera_try_another_camera_or_79b9a1) }
             }, ContextCompat.getMainExecutor(context))
             onDispose { disposed = true; recording?.stop(); boundProvider?.unbindAll(); camera = null; photo = null; video = null }
         }
@@ -172,7 +173,7 @@ private fun SessionCamera(repository: ActivityRepository, session: String, audio
             if (item != null) runCatching { repository.cancelCapture(item) }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 busy = false; recording = null; stopRequested = false
-                message = "Không lưu được tệp. Kiểm tra quyền và dung lượng; đường chạy vẫn được giữ."
+                message = tr(R.string.ui_could_not_save_the_file_check_permissions_and_st_52a63b)
             }
         }
     }
@@ -192,7 +193,7 @@ private fun SessionCamera(repository: ActivityRepository, session: String, audio
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 reviewBusy = false
                 pendingReview = null
-                message = if (saved) "Đã lưu vào buổi tập hiện tại" else "Không lưu được tệp. Đường chạy vẫn được giữ."
+                message = if (saved) tr(R.string.ui_saved_to_current_workout_20926c) else tr(R.string.ui_could_not_save_the_file_your_route_is_still_save_6312a9)
             }
         }
     }
@@ -278,7 +279,7 @@ private fun SessionCamera(repository: ActivityRepository, session: String, audio
     Box(Modifier.fillMaxSize().background(CameraBackground).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.fillMaxSize().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp)) {
             Box(Modifier.fillMaxWidth().height(48.dp)) {
-                CameraIconAction(R.drawable.ic_arrow_left, "Quay lại", 48.dp, 24.dp,
+                CameraIconAction(R.drawable.ic_arrow_left, tr(R.string.ui_back_8a09e0), 48.dp, 24.dp,
                     enabled = !busy || recording != null,
                     onClick = { if (recording != null) capture() else if (!busy) onBack() },
                     modifier = Modifier.align(Alignment.CenterStart))
@@ -295,7 +296,7 @@ private fun SessionCamera(repository: ActivityRepository, session: String, audio
             Box(Modifier.fillMaxWidth().aspectRatio(358f / 448f).clip(RoundedCornerShape(44.dp)).background(Color.Black)) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
                 val hasFlash = camera?.cameraInfo?.hasFlashUnit() == true
-                CameraIconAction(R.drawable.ic_zap, if (flash) "Tắt flash" else "Bật flash", 44.dp, 20.dp,
+                CameraIconAction(R.drawable.ic_zap, if (flash) tr(R.string.ui_turn_flash_off_497516) else tr(R.string.ui_turn_flash_on_38fe09), 44.dp, 20.dp,
                     background = if (flash) CameraYellow else Color.Black.copy(alpha = .45f),
                     foreground = if (flash) Color(0xFF111111) else Color.White,
                     enabled = !busy && hasFlash,
@@ -304,7 +305,7 @@ private fun SessionCamera(repository: ActivityRepository, session: String, audio
             }
             Row(Modifier.align(Alignment.CenterHorizontally).padding(top = 28.dp).clip(RoundedCornerShape(20.dp))
                 .background(Color(0xFF1A1A1C)).padding(4.dp)) {
-                CameraMode("Ảnh", !videoMode, !busy) { videoMode = false }
+                CameraMode(tr(R.string.ui_photo_c893f9), !videoMode, !busy) { videoMode = false }
                 CameraMode("Video", videoMode, !busy) {
                     videoMode = true
                     if (!audio) onAudioNeeded()
@@ -315,10 +316,10 @@ private fun SessionCamera(repository: ActivityRepository, session: String, audio
                 Spacer(Modifier.size(60.dp))
                 CameraShutter(videoMode, recording != null, videoElapsedMs,
                     enabled = (camera != null && !busy) || recording != null, onClick = ::capture)
-                CameraIconAction(R.drawable.ic_repeat, "Đổi camera trước/sau", 60.dp, 28.dp,
+                CameraIconAction(R.drawable.ic_repeat, tr(R.string.ui_switch_front_rear_camera_1ab534), 60.dp, 28.dp,
                     enabled = !busy && canFlip, onClick = { front = !front })
             }
-            Text(if (recording != null) "Chạm để dừng" else if (videoMode) "Chạm để quay" else "Chạm để chụp",
+            Text(if (recording != null) tr(R.string.ui_tap_to_stop_6c8814) else if (videoMode) tr(R.string.ui_tap_to_record_b2174d) else tr(R.string.ui_tap_to_take_a_photo_6eee95),
                 Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp),
                 color = CameraMuted, fontSize = 13.sp)
         }
@@ -410,27 +411,27 @@ private fun PendingCaptureReview(repository: ActivityRepository, item: MediaItem
     Column(Modifier.fillMaxSize().background(CameraBackground).windowInsetsPadding(WindowInsets.safeDrawing)
         .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp)) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            ReviewAction(R.drawable.ic_arrow_left, "Bỏ và quay lại camera", CameraControl, Color.White,
+            ReviewAction(R.drawable.ic_arrow_left, tr(R.string.ui_discard_and_return_to_camera_3eac62), CameraControl, Color.White,
                 onDiscard, saving, Modifier.size(48.dp))
         }
         Spacer(Modifier.height(40.dp))
         Box(Modifier.fillMaxWidth().aspectRatio(358f / 448f).clip(RoundedCornerShape(44.dp)).background(Color.Black),
             contentAlignment = Alignment.Center) {
-            photo?.let { Image(it.asImageBitmap(), "Ảnh vừa chụp", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            photo?.let { Image(it.asImageBitmap(), tr(R.string.ui_new_photo_4aa4cc), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             if (player != null) AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } },
                 update = { it.player = player }, modifier = Modifier.fillMaxSize())
             if (photo == null && player == null) {
                 if (item.kind == MediaKind.PHOTO) CircularProgressIndicator(color = Color.White)
-                else Text("Không xem trước được video", color = Color.White)
+                else Text(tr(R.string.ui_could_not_preview_the_video_f335b4), color = Color.White)
             }
         }
         Spacer(Modifier.height(82.dp))
         Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically) {
-            ReviewAction(R.drawable.ic_x, "Bỏ", Color(0xFF2A2A2E), Color.White, onDiscard, saving)
-            ReviewAction(R.drawable.ic_check, "Lưu vào buổi tập", CameraYellow, Color(0xFF111111), onAccept, saving)
+            ReviewAction(R.drawable.ic_x, tr(R.string.ui_discard_15ec2c), Color(0xFF2A2A2E), Color.White, onDiscard, saving)
+            ReviewAction(R.drawable.ic_check, tr(R.string.ui_save_to_workout_581769), CameraYellow, Color(0xFF111111), onAccept, saving)
         }
-        if (saving) Text("Đang lưu…", Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp), color = Color.White)
+        if (saving) Text(tr(R.string.ui_saving_b98712), Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp), color = Color.White)
     }
 }
 

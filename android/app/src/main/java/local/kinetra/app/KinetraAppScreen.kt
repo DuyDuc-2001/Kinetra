@@ -3,8 +3,6 @@ package local.kinetra.app
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -12,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.KeyboardType
@@ -22,9 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import local.kinetra.app.ui.*
 import uniffi.kinetra_core.*
 import java.time.LocalDate
@@ -35,6 +32,8 @@ internal fun KinetraAppScreen(
     repository: ActivityRepository, finishRequest: String?, clearFinishRequest: () -> Unit,
     prepare: (Sport, () -> Unit) -> Unit, send: (String, String, Sport?) -> Unit,
     widgetRequest: String? = null, clearWidgetRequest: () -> Unit = {},
+    showLocationPrompt: Boolean = false, dismissLocationPrompt: () -> Unit = {},
+    openLocationSettings: () -> Unit = {}, requestPreviewPermission: () -> Unit = {}, locationRefresh: Int = 0,
 ) {
     val state by repository.state.collectAsState()
     val actions = rememberCoroutineScope()
@@ -51,6 +50,7 @@ internal fun KinetraAppScreen(
     var finishId by rememberSaveable { mutableStateOf<String?>(null) }
     var locked by rememberSaveable { mutableStateOf(false) }
     var countdown by rememberSaveable { mutableIntStateOf(0) }
+    var startRevision by remember { mutableIntStateOf(0) }
     var privateNotice by remember { mutableStateOf(settings.getBoolean("privateNotification", false)) }
     var weeklyGoal by remember { mutableStateOf(settings.getString("weeklyGoalKm", null)?.toDoubleOrNull()) }
     var goalEditor by remember { mutableStateOf(false) }
@@ -61,16 +61,52 @@ internal fun KinetraAppScreen(
     var audioSettingsVisible by rememberSaveable { mutableStateOf(false) }
     var audioEnabled by remember { mutableStateOf(AudioCoachPreferences.isEnabled(context)) }
     var avatarRevision by remember { mutableLongStateOf(ProfileAvatarStore.revision(context)) }
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) actions.launch {
-            runCatching { withContext(Dispatchers.IO) { ProfileAvatarStore.save(context, uri) } }
-                .onSuccess { avatarRevision = maxOf(it, avatarRevision + 1) }
-                .onFailure { info = "Ảnh đại diện" to "Không thể đọc hoặc lưu ảnh đã chọn. Hãy thử một ảnh JPG/PNG khác." }
+    var profileName by remember { mutableStateOf(settings.getString(ProfileSettings.NAME, "").orEmpty()) }
+    var profileEditorVisible by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(settings) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == ProfileSettings.NAME || key == ProfileSettings.REVISION) {
+                profileName = settings.getString(ProfileSettings.NAME, "").orEmpty()
+                if (key == ProfileSettings.REVISION) avatarRevision = maxOf(ProfileAvatarStore.revision(context), avatarRevision + 1)
+            }
+        }
+        settings.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { settings.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val offlineStore = remember { (context.applicationContext as KinetraApp).offlineMaps }
+    val offlineState by offlineStore.state.collectAsState()
+    val visitRevision by OfflineVisits.revision.collectAsState()
+    var offlineOffer by remember { mutableStateOf<OfflineMapOffer?>(null) }
+    var offerWifiOnly by rememberSaveable { mutableStateOf(true) }
+    val setupLocation = remember(context.applicationContext) { SetupLocationController(context) }
+    val setupGps by setupLocation.state.collectAsState()
+    val current = state.current
+    LaunchedEffect(current?.sessionId, current?.phase, visitRevision, state.journalAccess?.canViewJournal, offlineState.loading) {
+        val session = current?.takeIf { it.phase == Phase.RECORDING }?.sessionId
+        if (session == null) { offlineOffer = null; return@LaunchedEffect }
+        if (!offlineState.loading && state.journalAccess?.canViewJournal == true) {
+            val offer = OfflineVisits.offer(context, session)
+            if (offer != null && !offlineStore.hasArea(offer.latitude, offer.longitude)) {
+                // Reserve the one-time proposal before display; rotation/resume never repeats it.
+                OfflineVisits.decision(context, offer.regionId, "shown")
+                offlineOffer = offer
+            }
         }
     }
-    val current = state.current
     val detail = state.history.find { it.sessionId == selectedId }
     val live = tab == 2 && current != null && detail == null && !historyVisible
+    val previewEnabled = state.ready && tab == 2 && current == null && selectedId == null && !historyVisible && !offlineMapsVisible && countdown == 0
+    val lifecycle = (context as ComponentActivity).lifecycle
+    DisposableEffect(setupLocation, lifecycle, previewEnabled, locationRefresh) {
+        fun updatePreview() {
+            if (previewEnabled && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) setupLocation.start()
+            else setupLocation.stop()
+        }
+        val observer = LifecycleEventObserver { _, _ -> updatePreview() }
+        lifecycle.addObserver(observer)
+        updatePreview()
+        onDispose { lifecycle.removeObserver(observer); setupLocation.stop() }
+    }
     val routeTarget = selectedId ?: when {
         offlineMapsVisible -> state.history.firstOrNull()?.sessionId
         tab == 2 -> current?.sessionId
@@ -88,24 +124,54 @@ internal fun KinetraAppScreen(
         if(title=="Widget") {
             val manager=android.appwidget.AppWidgetManager.getInstance(context)
             if(manager.isRequestPinAppWidgetSupported)manager.requestPinAppWidget(android.content.ComponentName(context,KinetraWidgetProvider::class.java),null,null)
-            else info="Widget" to "Nhấn giữ màn hình chính, mở mục Widget và chọn Kinetra."
+            else info="Widget" to tr(R.string.ui_touch_and_hold_your_home_screen_open_widgets_and_8a4c51)
             return
         }
-        info = title to "Tính năng này đang được hoàn thiện. Bạn vẫn có thể ghi hành trình và xem kết quả đã lưu." }
+        info = title to tr(R.string.ui_this_feature_is_still_in_development_you_can_kee_579d5e) }
     fun showHistory(date: LocalDate? = null) { historyVisible = true; historyDate = date?.toString(); selectedId = null }
     fun openNotifications() { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
     fun changeTheme(value: String) { theme = value; settings.edit().putString("theme", value).apply() }
-    fun back() { countdown = 0; when { offlineMapsVisible -> offlineMapsVisible = false; selectedId != null -> selectedId = null; historyVisible -> { historyVisible = false; historyDate = null }; tab != 0 -> tab = 0 } }
+    fun cancelWorkoutStart() { startRevision++; countdown = 0 }
+    fun isWorkoutSetupVisible() = state.ready && tab == 2 && selectedId == null && !historyVisible && !offlineMapsVisible && repository.state.value.current == null
+    fun requestWorkoutStart() {
+        if (!isWorkoutSetupVisible() || countdown > 0) return
+        val revision = startRevision
+        val requestedSport = sport
+        prepare(requestedSport) {
+            // Permission callbacks must not start a workout after leaving/cancelling/changing sport.
+            if (revision == startRevision && isWorkoutSetupVisible() && sport == requestedSport && countdown == 0) {
+                setupLocation.stop()
+                countdown = 3
+            }
+        }
+    }
+    fun navigateTab(destination: Int) {
+        cancelWorkoutStart()
+        tab = destination; selectedId = null; historyVisible = false; historyDate = null; offlineMapsVisible = false
+    }
+    fun recordButtonPressed() {
+        when (recordButtonAction(isWorkoutSetupVisible(), repository.state.value.current != null)) {
+            RecordButtonAction.OPEN_SETUP, RecordButtonAction.OPEN_CURRENT -> navigateTab(2)
+            RecordButtonAction.IGNORE -> Unit
+        }
+    }
+    fun setAudioEnabled(value: Boolean) {
+        audioEnabled = value
+        AudioCoachPreferences.setEnabled(context, value)
+    }
+    fun back() { cancelWorkoutStart(); when { offlineMapsVisible -> offlineMapsVisible = false; selectedId != null -> selectedId = null; historyVisible -> { historyVisible = false; historyDate = null }; tab != 0 -> tab = 0 } }
 
-    SideEffect {
+    DisposableEffect(context, view, dark) {
         (context as? android.app.Activity)?.let {
+            it.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(kinetraWindowBackground(dark).toArgb()))
             WindowCompat.getInsetsController(it.window, view).isAppearanceLightStatusBars = !dark
             WindowCompat.getInsetsController(it.window, view).isAppearanceLightNavigationBars = !dark
         }
+        onDispose { }
     }
     DisposableEffect(context) {
         val lifecycle = (context as ComponentActivity).lifecycle
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) countdown = 0 }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) cancelWorkoutStart() }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -126,7 +192,7 @@ internal fun KinetraAppScreen(
     LaunchedEffect(widgetRequest,state.ready) {
         if(state.ready && widgetRequest!=null) {
             if(current==null) runCatching { Sport.valueOf(widgetRequest) }.getOrNull()?.let { sport=it }
-            tab=2;selectedId=null;historyVisible=false;countdown=0
+            navigateTab(2)
             clearWidgetRequest()
         }
     }
@@ -142,6 +208,7 @@ internal fun KinetraAppScreen(
         if (countdown > 0) {
             delay(1000)
             if (countdown == 1) {
+                setupLocation.stop()
                 if (repository.state.value.current == null) send(TrackingService.START, UUID.randomUUID().toString(), sport)
                 countdown = 0
             } else countdown--
@@ -156,22 +223,23 @@ internal fun KinetraAppScreen(
                     if (current.phase == Phase.RECORDING) send(TrackingService.PAUSE, current.sessionId, null)
                     else prepare(current.sport) { send(TrackingService.RESUME, current.sessionId, null) }
                 }, onFinish = { finishId = current.sessionId },
-                onQuickStatus = { info = "Theo dõi khi khóa màn hình" to "Buổi tập tiếp tục được ghi khi bạn tắt màn hình. Dùng thông báo Kinetra để xem chỉ số, tạm dừng hoặc tiếp tục." },
-                onLayers = { info = "Bản đồ" to "Bản đồ đường phố dùng OpenFreeMap và dữ liệu OpenStreetMap. Bạn có thể kéo, phóng to hoặc chạm nút mũi tên để về tuyến. Các vùng đã tải trong Cá nhân → Bản đồ ngoại tuyến sẽ tự dùng khi mất mạng." },
+                onQuickStatus = { info = tr(R.string.ui_tracking_with_the_screen_locked_49a60d) to tr(R.string.ui_recording_continues_with_the_screen_off_use_the_d5d2ec) },
+                onLayers = { info = tr(R.string.ui_map_15c65c) to tr(R.string.ui_street_maps_use_openfreemap_and_openstreetmap_da_f924d4) },
                 onClearError = repository::clearError,
                 onCamera = { actions.launch {
                     if (runCatching { repository.canCapture(current.sessionId) }.getOrDefault(false)) {
                         context.startActivity(Intent(context, CameraActivity::class.java).putExtra("session", current.sessionId))
-                    } else info = "Camera trong buổi tập" to "Camera và nhật ký ảnh dành cho dùng thử/Premium. Buổi tập GPS vẫn được ghi bình thường."
+                    } else info = tr(R.string.ui_workout_camera_af35eb) to tr(R.string.ui_the_camera_and_photo_diary_require_a_trial_or_pr_0ab63f)
                 } })
         } else Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = { KinetraNavigation(tab, current != null) { countdown = 0; tab = it; selectedId = null; historyVisible = false; historyDate = null; offlineMapsVisible = false } },
+            bottomBar = { KinetraNavigation(tab, current != null, select = ::navigateTab, onRecord = ::recordButtonPressed,
+                recordLabel = tr(if (current != null) R.string.nav_open_current else R.string.nav_open_setup)) },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 18.dp)) {
                 state.error?.let { ErrorNotice(it, repository::clearError) }
                 when {
-                    !state.ready -> { Spacer(Modifier.height(40.dp)); CircularProgressIndicator(); Text("Đang mở nhật ký…") }
+                    !state.ready -> { Spacer(Modifier.height(40.dp)); CircularProgressIndicator(); Text(tr(R.string.ui_opening_diary_1366be)) }
                     offlineMapsVisible -> OfflineMapsScreen(dark, route.lastOrNull(), ::back)
                     detail != null -> ActivityDiaryScreen(repository, detail, route, state.journalAccess?.canViewJournal == true, state.mediaRevision, ::back) { context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","card").putExtra("session",detail.sessionId)) }
                     historyVisible -> HistoryScreen(state.history, historyDate?.let(LocalDate::parse), ::back) { selectedId = it.sessionId }
@@ -180,89 +248,118 @@ internal fun KinetraAppScreen(
                         onNotifications = ::openNotifications, onGoal = { goalText = weeklyGoal?.toString().orEmpty(); goalEditor = true },
                         onHistory = { showHistory() }, onDate = { showHistory(it) }, onSelect = { selectedId = it.sessionId },
                         onStart = { tab = 2 }, onShare = { state.history.firstOrNull()?.let { recent -> context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","card").putExtra("session",recent.sessionId)) } },
-                        avatarRevision = avatarRevision)
-                    tab == 2 -> RecordScreen(sport, countdown, onSport = { sport = it }, onStart = { prepare(sport) { countdown = 3 } },
-                        onCancel = { countdown = 0 }, onMaps = { offlineMapsVisible = true },
-                        audioEnabled = audioEnabled, onAudio = { audioSettingsVisible = true })
+                        avatarRevision = avatarRevision, displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) })
+                    tab == 2 -> RecordScreen(sport, countdown, onSport = { cancelWorkoutStart(); sport = it }, onStart = ::requestWorkoutStart,
+                        onCancel = ::cancelWorkoutStart, onMaps = { cancelWorkoutStart(); offlineMapsVisible = true },
+                        audioEnabled = audioEnabled, onAudio = { audioSettingsVisible = true },
+                        preview = setupGps, onEnableLocation = openLocationSettings, onRequestLocationPermission = requestPreviewPermission,
+                        onAudioEnabledChange = ::setAudioEnabled)
                     tab == 1 -> PhotoCalendarScreen(repository, state.journalAccess, state.mediaRevision, onSelect = { selectedId = it.sessionId }, onHistory = { showHistory() })
-                    tab == 3 -> InsightsScreen(state.history, LocalDate.now(), onHistory = { showHistory() }, onRecords = { unavailable("Kỷ lục cá nhân") },onRecap={context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","recap"))})
+                    tab == 3 -> InsightsScreen(state.history, LocalDate.now(), onHistory = { showHistory() }, onRecords = { unavailable(tr(R.string.ui_personal_records_68c9e7)) },onRecap={context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","recap"))})
                     tab == 4 -> ProfileScreen(dark, theme, privateNotice,
                         onThemeToggle = { changeTheme(if (dark) "light" else "dark") }, onTheme = ::changeTheme,
                         onPrivateNotice = { privateNotice = it; settings.edit().putBoolean("privateNotification", it).apply() },
-                        avatarRevision = avatarRevision, onAvatar = { avatarPicker.launch("image/*") },
+                        avatarRevision = avatarRevision, onEditProfile = { profileEditorVisible = true },
                         onOfflineMaps = { offlineMapsVisible = true },
                         audioEnabled = audioEnabled, onAudio = { audioSettingsVisible = true },
-                        onHistory = { showHistory() }, onFeature = ::unavailable, onLicenses = { licenses = true })
+                        onHistory = { showHistory() }, onFeature = ::unavailable, onLicenses = { licenses = true },
+                        displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) }, onAudioEnabledChange = ::setAudioEnabled)
                 }
             }
         }
         if (finishId != null && current?.sessionId == finishId) {
             val id = finishId!!
-            AlertDialog(onDismissRequest = { finishId = null }, title = { Text("Kết thúc buổi tập?") },
-                text = { Text("Lưu kết quả vào nhật ký hoặc bỏ buổi tập này.") },
-                confirmButton = { TextButton(onClick = { repository.submit { command(id, CommandKind.FINISH) }; finishId = null }) { Text("Lưu buổi tập") } },
+            AlertDialog(onDismissRequest = { finishId = null }, title = { Text(tr(R.string.ui_finish_workout_501e8a)) },
+                text = { Text(tr(R.string.ui_save_the_results_to_your_diary_or_discard_this_w_19a179)) },
+                confirmButton = { TextButton(onClick = { repository.submit { command(id, CommandKind.FINISH) }; finishId = null }) { Text(tr(R.string.ui_save_workout_af86dd)) } },
                 dismissButton = { Row {
-                    TextButton(onClick = { repository.submit { command(id, CommandKind.DISCARD) }; finishId = null }) { Text("Bỏ buổi tập") }
-                    TextButton(onClick = { finishId = null }) { Text("Quay lại") }
+                    TextButton(onClick = { repository.submit { command(id, CommandKind.DISCARD) }; finishId = null }) { Text(tr(R.string.ui_discard_workout_672aa3)) }
+                    TextButton(onClick = { finishId = null }) { Text(tr(R.string.ui_back_8a09e0)) }
                 } })
         }
         info?.let { (title, message) ->
             AlertDialog(onDismissRequest = { info = null }, title = { Text(title) }, text = { Text(message) },
-                confirmButton = { TextButton(onClick = { info = null }) { Text("Đã hiểu") } })
+                confirmButton = { TextButton(onClick = { info = null }) { Text(tr(R.string.ui_got_it_f46981)) } })
         }
+        if (showLocationPrompt) AlertDialog(onDismissRequest = dismissLocationPrompt,
+            title = { Text(tr(R.string.location_enable_title)) },
+            text = { Text(tr(R.string.location_enable_message)) },
+            confirmButton = { TextButton(onClick = openLocationSettings) { Text(tr(R.string.location_enable_action)) } },
+            dismissButton = { TextButton(onClick = dismissLocationPrompt) { Text(tr(R.string.ui_later_fe71ea)) } })
+        if (profileEditorVisible) ProfileEditor(profileName, avatarRevision,
+            onClose = { profileEditorVisible = false }, onSaved = { profileEditorVisible = false })
         if (goalEditor) {
             val value = goalText.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 && it <= 10000 }
-            AlertDialog(onDismissRequest = { goalEditor = false }, title = { Text("Mục tiêu mỗi tuần") },
-                text = { OutlinedTextField(goalText, { goalText = it }, label = { Text("Quãng đường (km)") },
+            AlertDialog(onDismissRequest = { goalEditor = false }, title = { Text(tr(R.string.ui_weekly_goal_8e5d4b)) },
+                text = { OutlinedTextField(goalText, { goalText = it }, label = { Text(tr(R.string.ui_distance_km_eaf186)) },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)) },
                 confirmButton = { TextButton(enabled = value != null, onClick = {
                     weeklyGoal = value; settings.edit().putString("weeklyGoalKm", value.toString()).apply(); goalEditor = false
-                }) { Text("Lưu mục tiêu") } },
-                dismissButton = { TextButton(onClick = { goalEditor = false }) { Text("Để sau") } })
+                }) { Text(tr(R.string.ui_save_goal_5d8842)) } },
+                dismissButton = { TextButton(onClick = { goalEditor = false }) { Text(tr(R.string.ui_later_fe71ea)) } })
         }
         if (audioSettingsVisible) {
             AlertDialog(
                 onDismissRequest = { audioSettingsVisible = false },
-                title = { Text("Audio Coach") },
+                title = { Text(tr(R.string.ui_audio_coach_502add)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Thông báo mỗi kilomet")
-                                Text(if (audioEnabled) "Đang bật" else "Đang tắt",
+                                Text(tr(R.string.ui_kilometre_announcements_f5be6a))
+                                Text(if (audioEnabled) tr(R.string.ui_on_9ee3f8) else tr(R.string.ui_off_9e1f61),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(audioEnabled, onCheckedChange = {
-                                audioEnabled = it
-                                AudioCoachPreferences.setEnabled(context, it)
-                            })
                         }
                         Text(
-                            "Khi chạy bộ hoặc đi bộ, Kinetra đọc quãng đường và pace hiện tại ở mốc 1 km, 2 km, 3 km… Khi đạp xe, ứng dụng đọc quãng đường và tốc độ hiện tại.",
+                            tr(R.string.ui_while_running_or_walking_kinetra_announces_dista_8aa0fd),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (state.journalAccess?.canViewJournal != true) Text(
-                            "Audio Coach khả dụng trong thời gian dùng thử hoặc gói Premium.",
+                            tr(R.string.ui_audio_coach_is_available_during_your_trial_or_wi_aef04c),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { audioSettingsVisible = false }) { Text("Xong") }
+                    TextButton(onClick = { audioSettingsVisible = false }) { Text(tr(R.string.done)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { KilometerAudioCoach.preview(context) }) { Text("Thử giọng") }
+                    TextButton(onClick = { KilometerAudioCoach.preview(context) }) { Text(tr(R.string.ui_test_voice_b1d509)) }
                 },
             )
         }
+        if (offlineState.error != null && !offlineMapsVisible && live && offlineOffer == null) {
+            AlertDialog(onDismissRequest = offlineStore::dismissError, title = { Text(tr(R.string.ui_download_map_66e4b2)) },
+                text = { Text(offlineState.error.orEmpty() + tr(R.string.ui_gps_recording_continues_f5fb5c)) },
+                confirmButton = { TextButton(onClick = offlineStore::dismissError) { Text(tr(R.string.ui_got_it_f46981)) } })
+        }
+        offlineOffer?.let { offer ->
+            fun dismissOffer() { OfflineVisits.decision(context, offer.regionId, "declined"); offlineOffer = null }
+            AlertDialog(onDismissRequest = ::dismissOffer,
+                title = { Text(tr(R.string.ui_download_a_map_around_your_start_in_818b45, offer.name)) },
+                text = { Column {
+                    Text(tr(R.string.ui_a_4_km_radius_allowing_up_to_50_mb_for_light_dar_b563c9))
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(offerWifiOnly, { offerWifiOnly = it }); Text(tr(R.string.ui_wi_fi_unmetered_only_19da5f))
+                    }
+                } },
+                confirmButton = { TextButton(onClick = {
+                    OfflineVisits.decision(context, offer.regionId, "accepted")
+                    offlineOffer = null
+                    actions.launch { offlineStore.download(tr(R.string.ui_start_area_83ae4f, offer.name),
+                        org.maplibre.android.geometry.LatLng(offer.latitude, offer.longitude), 4.0, offerWifiOnly) }
+                }) { Text(tr(R.string.ui_download_map_66e4b2)) } },
+                dismissButton = { TextButton(onClick = ::dismissOffer) { Text(tr(R.string.ui_later_fe71ea)) } })
+        }
         if (licenses) {
             val text = remember { context.resources.openRawResource(R.raw.ui_licenses).bufferedReader().use { it.readText() } }
-            AlertDialog(onDismissRequest = { licenses = false }, title = { Text("Giấy phép giao diện") },
+            AlertDialog(onDismissRequest = { licenses = false }, title = { Text(tr(R.string.ui_ui_licences_1ffef2)) },
                 text = { Text(text, Modifier.heightIn(max = 450.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.labelMedium) },
-                confirmButton = { TextButton(onClick = { licenses = false }) { Text("Đóng") } })
+                confirmButton = { TextButton(onClick = { licenses = false }) { Text(tr(R.string.ui_close_d2b73a)) } })
         }
     }
 }
@@ -271,7 +368,7 @@ internal fun KinetraAppScreen(
     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(Modifier.padding(start = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            IconButton(dismiss) { Glyph(R.drawable.ic_x, "Đóng thông báo") }
+            IconButton(dismiss) { Glyph(R.drawable.ic_x, tr(R.string.ui_dismiss_notification_813b12)) }
         }
     }
 }

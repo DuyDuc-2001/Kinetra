@@ -1,5 +1,7 @@
 package local.kinetra.app.ui
 
+import local.kinetra.app.tr
+
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -30,10 +32,12 @@ import kotlin.math.cos
 
 @Composable fun Glyph(@DrawableRes icon: Int, description: String? = null,
     modifier: Modifier = Modifier.size(20.dp), color: Color = LocalContentColor.current) {
-    Icon(painterResource(icon), description, modifier, tint = color)
+    if (SportIconAssets.panel(icon) != null) {
+        SportAssetIcon(icon, description, modifier, lightBacking = LocalKinetraDarkTheme.current || color.luminance() > .8f)
+    } else Icon(painterResource(icon), description, modifier, tint = color)
 }
 
-fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_footprints; Sport.WALKING -> R.drawable.ic_person_standing; Sport.CYCLING -> R.drawable.ic_bike }
+fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_sport_running; Sport.WALKING -> R.drawable.ic_sport_walking; Sport.CYCLING -> R.drawable.ic_sport_cycling }
 
 @Composable fun RoundAction(@DrawableRes icon: Int, description: String, onClick: () -> Unit,
     modifier: Modifier = Modifier, soft: Boolean = false, enabled: Boolean = true) {
@@ -114,26 +118,34 @@ fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_footprints; Sport
     }
 }
 
-@Composable fun KinetraNavigation(tab: Int, active: Boolean, select: (Int) -> Unit) {
+@Composable fun KinetraNavigation(tab: Int, active: Boolean, select: (Int) -> Unit,
+    onRecord: () -> Unit = { select(2) },
+    recordLabel: String = tr(if (active) R.string.nav_open_current else R.string.nav_open_setup),
+    recordEnabled: Boolean = true) {
     val card = MaterialTheme.colorScheme.surface
     Column(Modifier.background(card).windowInsetsPadding(WindowInsets.navigationBars)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            val icons = listOf(R.drawable.ic_house, R.drawable.ic_calendar_days, if (active) R.drawable.ic_activity else R.drawable.ic_play,
+            val icons = listOf(R.drawable.ic_house, R.drawable.ic_calendar_days, R.drawable.ic_activity,
                 R.drawable.ic_chart_no_axes_column, R.drawable.ic_user_round)
-            val descriptions = listOf("Trang chủ", "Lịch tập", "Ghi buổi tập", "Thống kê", "Cá nhân")
+            val descriptions = listOf(tr(R.string.ui_home_738a4c), tr(R.string.ui_calendar_18dd0d), tr(R.string.ui_record_workout_f29343), tr(R.string.ui_statistics_adf1a7), tr(R.string.ui_profile_b8a795))
             icons.forEachIndexed { i, icon ->
                 val selected = tab == i
-                Column(Modifier.weight(1f).height(68.dp).selectable(selected, role = Role.Tab, onClick = { select(i) }),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    if (i == 2) {
-                        Box(Modifier.fillMaxWidth().height(68.dp)) {
-                            Box(Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).size(62.dp).shadow(7.dp, CircleShape).background(card, CircleShape).padding(4.dp)
-                                .background(ActionBlue, CircleShape), contentAlignment = Alignment.Center) {
-                                Glyph(icon, "Ghi buổi tập", Modifier.size(25.dp), Color.White)
-                            }
+                if (i == 2) {
+                    // The floating circle owns the only hit target/indication here.
+                    // A rectangular selectable parent would paint the whole tab slot.
+                    Box(Modifier.weight(1f).height(68.dp)) {
+                        Box(Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).size(62.dp)
+                            .shadow(7.dp, CircleShape).background(card, CircleShape).padding(4.dp)
+                            .clip(CircleShape).background(if (recordEnabled) ActionBlue else ActionBlue.copy(alpha = .45f))
+                            .selectable(selected, enabled = recordEnabled, role = Role.Tab, onClick = onRecord),
+                            contentAlignment = Alignment.Center) {
+                            Glyph(icon, recordLabel, Modifier.size(25.dp), Color.White)
                         }
-                    } else {
+                    }
+                } else {
+                    Column(Modifier.weight(1f).height(68.dp).selectable(selected, role = Role.Tab, onClick = { select(i) }),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Glyph(icon, descriptions[i], Modifier.size(22.dp),
                             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -143,7 +155,7 @@ fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_footprints; Sport
     }
 }
 
-@Composable internal fun RouteFallback(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: Boolean = false, emptyLabel: String = "Chờ tuyến GPS") {
+@Composable internal fun RouteFallback(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: Boolean = false, emptyLabel: String = tr(R.string.ui_waiting_for_a_gps_route_736e66)) {
     val color = MaterialTheme.colorScheme.primary
     val background = MaterialTheme.colorScheme.surfaceVariant
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -191,7 +203,7 @@ fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_footprints; Sport
             Spacer(Modifier.height(9.dp))
             Text(emptyLabel, style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        if (showHint) Text("Chỉ xem tuyến GPS", Modifier.align(Alignment.BottomCenter).padding(10.dp),
+        if (showHint) Text(tr(R.string.ui_view_gps_route_only_e748a8), Modifier.align(Alignment.BottomCenter).padding(10.dp),
             style = MaterialTheme.typography.labelSmall, color = muted)
     }
 }

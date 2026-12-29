@@ -1,7 +1,6 @@
 package local.kinetra.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,9 +16,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** Visual fixtures only. No repository, permissions, writes or real tracking actions. */
-class UiPreviewActivity : ComponentActivity() {
+class UiPreviewActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLanguage.initialize(applicationContext)
         val screen = intent.getStringExtra("screen") ?: "home"
         val dark = intent.getBooleanExtra("dark", false)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark

@@ -47,4 +47,27 @@ class JournalGeometryTest {
         assertEquals(268.0, last.first, .001)
         assertEquals(100.0, first.second, .001)
     }
+    @Test fun previewCacheSeparatesThemesAndIgnoresLegacyImageNames() {
+        val light = routePreviewKey("saved-workout", false)
+        val dark = routePreviewKey("saved-workout", true)
+        assertNotEquals(light, dark)
+        assertEquals(light, routePreviewKey("saved-workout", false))
+        assertTrue(light.endsWith("-v2-light"))
+        assertTrue(dark.endsWith("-v2-dark"))
+    }
+    @Test fun cameraPinCannotCoverTheSportAtTheFinalGpsPosition() {
+        assertFalse(markerIsSeparateFromEndpoint(100.0 to 100.0, 100.0 to 100.0))
+        assertFalse(markerIsSeparateFromEndpoint(120.0 to 110.0, 100.0 to 100.0))
+        assertTrue(markerIsSeparateFromEndpoint(160.0 to 100.0, 100.0 to 100.0))
+        assertTrue(markerIsSeparateFromEndpoint(100.0 to 100.0, null))
+    }
+    @Test fun gpsSportAndMediaUseTheSameSnapshotProjection() {
+        val bounds = PreviewBounds(0.0, 10.0, 10.0, -10.0)
+        assertEquals(previewMediaPosition(photo(0.0, 5.0), bounds, 300.0, 200.0),
+            previewPosition(0.0, 5.0, bounds, 300.0, 200.0))
+        val route = listOf(RoutePoint(0.0, 0.0, 0, 0), RoutePoint(0.0, .01, 0, 1000))
+        assertEquals(fallbackMediaPosition(photo(0.0, .01), route, 300.0, 200.0),
+            fallbackPosition(0.0, .01, route, 300.0, 200.0))
+    }
+
 }

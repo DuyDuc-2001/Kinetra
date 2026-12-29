@@ -7,15 +7,19 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -39,12 +43,12 @@ internal object ProfileAvatarStore {
     fun file(context: Context) = File(context.filesDir, FILE_NAME)
     fun revision(context: Context): Long = file(context).takeIf { it.isFile }?.lastModified() ?: 0L
 
-    fun save(context: Context, uri: Uri): Long {
+    fun decodeForProfile(context: Context, uri: Uri): Bitmap {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        val boundsInput = resolver.openInputStream(uri) ?: error("Không đọc được ảnh")
+        val boundsInput = resolver.openInputStream(uri) ?: error(tr(R.string.ui_could_not_read_the_image_12ab7c))
         boundsInput.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("Ảnh không hợp lệ")
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error(tr(R.string.ui_invalid_image_2dcd1c))
 
         var sample = 1
         while (bounds.outWidth / sample > MAX_SOURCE_EDGE || bounds.outHeight / sample > MAX_SOURCE_EDGE) sample *= 2
@@ -53,7 +57,7 @@ internal object ProfileAvatarStore {
                 inSampleSize = sample
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             })
-        } ?: error("Không giải mã được ảnh")
+        } ?: error(tr(R.string.ui_could_not_decode_the_image_03f691))
 
         val orientation = runCatching {
             resolver.openInputStream(uri)?.use { input ->
@@ -77,11 +81,18 @@ internal object ProfileAvatarStore {
         val edge = minOf(oriented.width, oriented.height)
         val square = Bitmap.createBitmap(oriented, (oriented.width - edge) / 2, (oriented.height - edge) / 2, edge, edge)
         val output = if (edge > OUTPUT_EDGE) Bitmap.createScaledBitmap(square, OUTPUT_EDGE, OUTPUT_EDGE, true) else square
+        if (square !== output && square !== oriented) square.recycle()
+        if (oriented !== output) oriented.recycle()
+        return output
+    }
+
+    fun save(context: Context, uri: Uri): Long {
+        val output = decodeForProfile(context, uri)
         val target = file(context)
         val temporary = File(target.parentFile, "$FILE_NAME.tmp")
         try {
             FileOutputStream(temporary).use { stream ->
-                if (!output.compress(Bitmap.CompressFormat.JPEG, 90, stream)) error("Không lưu được ảnh")
+                if (!output.compress(Bitmap.CompressFormat.JPEG, 90, stream)) error(tr(R.string.ui_could_not_save_the_image_cc6e47))
                 stream.fd.sync()
             }
             try {
@@ -92,9 +103,7 @@ internal object ProfileAvatarStore {
             }
         } finally {
             temporary.delete()
-            if (output !== square) output.recycle()
-            if (square !== oriented) square.recycle()
-            oriented.recycle()
+            output.recycle()
         }
         return target.lastModified().takeIf { it > 0 } ?: System.currentTimeMillis()
     }
@@ -102,19 +111,28 @@ internal object ProfileAvatarStore {
     fun read(context: Context): Bitmap? = file(context).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.absolutePath) }
 }
 
+private data class LoadedAvatar(val bitmap: Bitmap?)
+
 @Composable
-internal fun ProfileAvatar(size: Dp, revision: Long, description: String, modifier: Modifier = Modifier) {
+internal fun ProfileAvatar(size: Dp, revision: Long, description: String, modifier: Modifier = Modifier,
+    previewOnClick: Boolean = false) {
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(null, revision) {
-        value = withContext(Dispatchers.IO) { ProfileAvatarStore.read(context) }
+    var viewing by rememberSaveable { mutableStateOf(false) }
+    val loaded by produceState<LoadedAvatar?>(null, revision) {
+        value = null
+        value = withContext(Dispatchers.IO) { LoadedAvatar(runCatching { ProfileAvatarStore.read(context) }.getOrNull()) }
     }
-    Box(modifier.size(size).clip(CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer),
-        contentAlignment = Alignment.Center) {
+    val bitmap = loaded?.bitmap
+    val target = modifier.size(size).clip(CircleShape)
+        .background(androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer)
+        .then(if (previewOnClick) Modifier.clickable(role = Role.Button, onClickLabel = tr(R.string.avatar_view)) { viewing = true } else Modifier)
+    Box(target, contentAlignment = Alignment.Center) {
         if (bitmap != null) {
-            Image(bitmap!!.asImageBitmap(), description, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            Image(bitmap.asImageBitmap(), description, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         } else {
             Glyph(R.drawable.ic_user_round, description, Modifier.size(size * .5f),
                 androidx.compose.material3.MaterialTheme.colorScheme.primary)
         }
     }
+    if (viewing && previewOnClick) local.kinetra.app.ui.AvatarPreview(bitmap, loaded == null) { viewing = false }
 }

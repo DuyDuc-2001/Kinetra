@@ -20,17 +20,17 @@
         </intent>
     </queries>
     <application android:name=".KinetraApp" android:label="Kinetra" android:icon="@drawable/ic_launcher"
-        android:theme="@style/Theme.Kinetra" android:allowBackup="false" android:supportsRtl="true"
+        android:theme="@style/Theme.Kinetra" android:localeConfig="@xml/locales_config" android:allowBackup="false" android:supportsRtl="true"
         android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:configChanges="locale|layoutDirection" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".CameraActivity" android:exported="false" />
-        <activity android:name=".sharing.ExportActivity" android:exported="false" />
-        <activity android:name=".sharing.ShareStudioActivity" android:exported="false" android:theme="@style/Theme.Kinetra.Sheet" />
+        <activity android:name=".CameraActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
+        <activity android:name=".sharing.ExportActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
+        <activity android:name=".sharing.ShareStudioActivity" android:configChanges="locale|layoutDirection" android:exported="false" android:theme="@style/Theme.Kinetra.Sheet" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.sharing" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/sharing_paths" />
         </provider>
@@ -44,6 +44,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/kinetra_widget" />
         </receiver>
+        <receiver android:name=".OfflineDownloadActionReceiver" android:exported="false" />
         <service android:name=".TrackingService" android:exported="false" android:foregroundServiceType="location" />
     </application>
 </manifest>

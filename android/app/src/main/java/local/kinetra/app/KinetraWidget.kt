@@ -45,6 +45,11 @@ internal object KinetraWidgets {
         val prefs=context.getSharedPreferences("settings",Context.MODE_PRIVATE)
         val stats=state?.takeIf { it.ready }?.let { widgetStats(it.history,LocalDate.now(),prefs.getString("weeklyGoalKm",null)?.toDoubleOrNull()) }
         val views=RemoteViews(context.packageName,R.layout.widget_kinetra)
+        views.setTextViewText(R.id.widget_period, tr(R.string.ui_last_7_days_294086))
+        views.setTextViewText(R.id.widget_run, Sport.RUNNING.label())
+        views.setTextViewText(R.id.widget_walk, Sport.WALKING.label())
+        views.setTextViewText(R.id.widget_cycle, Sport.CYCLING.label())
+        views.setTextViewText(R.id.widget_current, tr(R.string.widget_open_current))
         fun open(sport: Sport?,code: Int): PendingIntent {
             val intent=Intent(context,MainActivity::class.java).setAction("local.kinetra.OPEN_RECORD")
                 .setData(Uri.parse("kinetra://widget/${sport?.name ?: "current"}"))
@@ -55,9 +60,9 @@ internal object KinetraWidgets {
         }
         views.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         views.setOnClickPendingIntent(R.id.widget_run,open(Sport.RUNNING,11));views.setOnClickPendingIntent(R.id.widget_walk,open(Sport.WALKING,12));views.setOnClickPendingIntent(R.id.widget_cycle,open(Sport.CYCLING,13));views.setOnClickPendingIntent(R.id.widget_current,open(null,14))
-        views.setTextViewText(R.id.widget_distance,stats?.let { "${formatDecimal(it.distanceM/1000)} km" } ?: "Mở Kinetra")
+        views.setTextViewText(R.id.widget_distance,stats?.let { "${formatDecimal(it.distanceM/1000)} km" } ?: tr(R.string.ui_open_kinetra_9117ba))
         val goal=stats?.goalKm
-        views.setTextViewText(R.id.widget_summary,stats?.let { "${it.sessions} buổi · ${it.durationMs?.let(::formatDuration) ?: "—"} · ${goal?.let { km -> "Mục tiêu ${formatDecimal(km,1)} km" } ?: "Chưa đặt mục tiêu"}" } ?: "Mở ứng dụng để đọc dữ liệu")
+        views.setTextViewText(R.id.widget_summary,stats?.let { tr(R.string.ui_workouts_e084a2, tq(R.plurals.workout_count, it.sessions, it.sessions), it.durationMs?.let(::formatDuration) ?: "—", goal?.let { km -> tr(R.string.ui_goal_km_d11cd3, formatDecimal(km,1)) } ?: tr(R.string.ui_no_goal_set_78e727)) } ?: tr(R.string.ui_open_the_app_to_load_data_848c88))
         views.setProgressBar(R.id.widget_progress,100,if(stats!=null && goal!=null)(stats.distanceM/1000/goal*100).toInt().coerceIn(0,100) else 0,false)
         views.setViewVisibility(R.id.widget_progress,if(goal!=null)View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_sports,if(state?.current==null)View.VISIBLE else View.GONE)

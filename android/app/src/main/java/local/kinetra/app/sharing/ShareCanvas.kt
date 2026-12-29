@@ -1,5 +1,7 @@
 package local.kinetra.app.sharing
 
+import local.kinetra.app.tr
+
 import android.content.Context
 import android.graphics.*
 import androidx.core.content.ContextCompat
@@ -81,7 +83,7 @@ internal class ShareCanvas(private val context: Context) {
         canvas.drawRect(0f,0f,frame.width.toFloat(),frame.height.toFloat(),paint); paint.shader=null
         canvas.save(); canvas.translate((p.centerX*frame.width).toFloat(),centerY); canvas.scale(unit,unit)
         val values=listOf("${formatDecimal(snapshot.distanceM/1000)} km", snapshot.paceSecPerKm?.let { "${formatPace(it)} /km" } ?: "—",formatDuration(snapshot.movingMs))
-        listOf("Quãng đường","Pace","Thời gian").forEachIndexed { index, label ->
+        listOf(tr(R.string.ui_distance_e2d3b9),"Pace",tr(R.string.ui_time_83cf09)).forEachIndexed { index, label ->
             text(canvas,label,0f,-406f+index*180,40f,false)
             text(canvas,values[index],0f,-314f+index*180,85f,true,500f,true)
         }
@@ -90,7 +92,7 @@ internal class ShareCanvas(private val context: Context) {
         canvas.restore()
     }
     fun drawRecap(canvas: Canvas, snapshot: RecapSnapshot, title: String, page: Int, scale: Double, positions: List<RecapPosition>) {
-        text(canvas,"$title   /   ${snapshot.sessions.size} BUỔI   /   ${formatDecimal(snapshot.distanceM/1000)} KM   /   ${formatDuration(snapshot.movingMs)}",720f,76f,37f,true,1380f)
+        text(canvas,tr(R.string.ui_workouts_km_f3665a, title, snapshot.sessions.size, formatDecimal(snapshot.distanceM/1000), formatDuration(snapshot.movingMs)),720f,76f,37f,true,1380f)
         recapTiles(snapshot.sessions,page,scale,positions).forEach { tile ->
             canvas.save(); canvas.translate(tile.centerX,tile.centerY); canvas.scale(tile.scale,tile.scale)
             val s=tile.session

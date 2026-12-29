@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <!-- Isolated visual review fixture; absent from release and never touches user storage. -->
-        <activity android:name=".UiPreviewActivity" android:exported="true" android:label="Kinetra · UI review" />
+        <activity android:name=".UiPreviewActivity" android:configChanges="locale|layoutDirection" android:exported="true" android:label="Kinetra · UI review" />
     </application>
 </manifest>

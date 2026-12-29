@@ -1,5 +1,76 @@
 # Các sửa đổi trong đợt review
 
+## Plan đã duyệt: một Start, switch giọng trực tiếp — sau APK 11:01 (chưa compile/build/test)
+
+- Nút giữa đổi Play → activity, chỉ điều hướng (Tab, ripple tròn); setup đang hiện thì no-op, không Start/reset countdown. Chỉ Start lớn theo môn gọi luồng quyền/đếm ngược.
+- Công tắc audio ngay trong hàng Record/Cá nhân, cùng preference; bánh răng mở tùy chọn/Thử giọng, bỏ switch trùng trong popup. Gate trial/service giữ nguyên.
+- PSI 62 file/0 lỗi parse, XML/EN-VI 430 mục/diff. Cập nhật test navigation và thêm test switch/gear, chưa chạy. Chi tiết: [START_AND_AUDIO_CONTROLS.md](START_AND_AUDIO_CONTROLS.md). Thay thế hành vi nút giữa ở RECORD_BUTTON_FIX.md.
+
+## Bấm avatar để xem nhanh — sau APK 11:01 ngày 29/12 (chưa compile/build/test)
+
+- Avatar Home/Cá nhân bấm mở ảnh đang lưu ở kích thước lớn, Fit toàn ảnh trong sheet có safeDrawing và nút Đóng/Back. Dùng bitmap avatar đã đọc, không mở picker hoặc đổi dữ liệu; có loading và trạng thái chưa có ảnh.
+- Home tách vùng avatar khỏi vùng tên/lời chào: bấm tên vẫn mở Cá nhân, bấm avatar chỉ xem ảnh. Click/ripple avatar clip hình tròn. Profile editor không đổi chức năng.
+- Dùng chung khung dialog đã sửa cắt footer; hai nhãn EN/VI mới. PSI 60 file/0 lỗi parse, XML/resource parity 429 mục/reference/placeholder/diff đạt; chưa compile/test/build. Cần thử ảnh thật, avatar mặc định, đóng bằng nút/Back và xoay ngang sau build.
+
+## Đổi ngôn ngữ bị nháy — sau APK 11:01 ngày 29/12 (chưa compile/build/test)
+
+- LocalizedActivity + configChanges locale/layoutDirection xử lý đổi ngôn ngữ tại chỗ. Bỏ recreate legacy và context override trùng LocaleManager từ API 33; native background theo theme.
+- Snapshot revision cho tr()/format/plurals, giữ cây UI/tab/scroll/form; dedup refresh widget/map giữa setter và callbacks. Thêm hai ca UI SDK 32/33 chưa chạy. PSI 59 file/0 lỗi parse, XML/flags/diff đạt. Chi tiết: [LANGUAGE_FLICKER_FIX.md](LANGUAGE_FLICKER_FIX.md).
+
+## Sau APK 11:01 ngày 29/12 — bỏ dòng phụ hồ sơ (chưa build lại)
+
+- Xóa dòng “Nhật ký trên thiết bị” / “On-device diary” dưới tên trong thẻ hồ sơ. Giữ avatar, tên và Chỉnh sửa hồ sơ; không thay dữ liệu lưu trữ. Đã kiểm tra diff, chưa compile/test/build APK sau thay đổi này.
+
+**Cập nhật build theo yêu cầu mới nhất:** toàn bộ mã sửa đã compile/build debug thành công (16 giây), signature/zipalign đạt. APK ở `android/app/build/outputs/apk/debug/app-debug.apk`. **Chưa chạy test/lint hoặc nghiệm thu thiết bị**. Các ghi chú “chưa compile/build” bên dưới ghi lại thời điểm trước build này. Xem [BUILD_REPORT.md](BUILD_REPORT.md).
+
+## Hồ sơ, bỏ chữ Nhịp tập luyện và icon gốc — sau APK 29/12 (chưa compile/build/test)
+
+- Chỉnh sửa hồ sơ/Edit profile thay Đổi ảnh: sửa tên + preview avatar, Lưu/Hủy; tên lưu cục bộ và dùng chung Home/Cá nhân.
+- Bỏ chữ Nhịp tập luyện, giữ dãy ngày/khoảng ngày và link lịch sử.
+- Ba icon dùng PNG gốc người dùng chỉ định, copy nguyên byte, chọn panel lúc vẽ; giữ navy/gradient/chi tiết, không trace/recolour. Mapping môn dùng chung toàn UI/marker, empty state cũ cũng thay.
+- PSI 57 file/0 lỗi parse; XML/EN-VI 427 mục/diff; checksum PNG gốc và bản đóng gói giống nhau. Chi tiết: [PROFILE_AND_SPORT_ICONS.md](PROFILE_AND_SPORT_ICONS.md).
+
+## Popup bật vị trí và GPS trước Start — sau APK 29/12 (chưa compile/build/test)
+
+- App vào foreground/ready sau popup quyền lần đầu: nếu vị trí tắt, hiện Bật vị trí/Để sau; nút Bật mở Settings vị trí. Không hỏi vòng lặp hoặc tự bật GPS. Quay về refresh quyền/provider.
+- Màn Record hiển thị RouteMap và GPS thực trước Start, status/sai số; preview chỉ một điểm, không core/DB/session/trial. Chạy khi setup RESUMED; dừng ở màn khác/nền/countdown/handoff; guard service không cho hai nguồn GPS cùng ghi nhận.
+- Fix cache chỉ 15 giây, kiểm tra tọa độ/accuracy, thu hồi quyền và thiếu GPS provider. GPS/mạng không tạo AutoPause. PSI 54 file/0 lỗi parse, EN/VI/XML/diff, thêm 3 policy test chưa chạy. Chi tiết: [PRESTART_GPS.md](PRESTART_GPS.md).
+
+## Nút giữa: điều hướng rồi Start, ripple tròn — sau APK 29/12 (chưa compile/build/test)
+
+- Màn khác → mở setup; đúng setup → cùng luồng quyền/đếm ngược với Start lớn; đang có phiên → chỉ mở lại. Không lặp countdown hoặc tự Start khi đang xem offline/detail trên tab 2.
+- Clickable nằm trên nút CircleShape, bỏ selectable ô tab giữa nên không còn hiệu ứng vuông. Label EN/VI theo hành động, disabled trong countdown.
+- Chặn request quyền trùng và callback Start cũ sau rời/hủy/đổi môn. PSI 52 file/0 lỗi parse, resource/XML/diff; 6 ca mới chưa chạy. Chi tiết: [RECORD_BUTTON_FIX.md](RECORD_BUTTON_FIX.md).
+
+## Credit ⓘ, marker môn và theme bản đồ — sau APK 29/12/2026 (chưa compile/build/test)
+
+- Bỏ dòng credit Live và credit in vào snapshot mới; dùng ⓘ góc dưới phải mở đầy đủ nguồn/liên kết. Offline picker dùng cùng control.
+- Lưu snapshot light/dark riêng ở Finish, cache v2 theo theme; lịch sử chỉ đọc ảnh đúng theme hoặc fallback GPS cục bộ. Legacy không tự tải lại, không dùng ảnh trắng có credit in sẵn trong dark.
+- Vị trí GPS cuối hiển thị icon môn thật; pin camera media không che badge cuối. Sửa màu chữ chờ GPS trong dark.
+- PSI 49 file/0 lỗi parse, XML/resource parity/diff. Thêm 7 ca hồi quy chưa chạy. Chi tiết: [MAP_PRESENTATION_FIX.md](MAP_PRESENTATION_FIX.md).
+
+## Viewer Photo/Video vẫn bị cắt đáy — sau APK 29/12/2026 (chưa compile/build/test)
+
+- Sửa đường đo dialog Compose 1.7.6: native window MATCH_PARENT + safeDrawing tại khung ngoài, không dùng nhánh đo fullscreen theo screenHeightDp cũ. Album và viewer dùng chung khung mới.
+- Header/footer cố định; ảnh/video tối đa 390 dp và metadata cuộn riêng, không đẩy hàng Add results/Previous/Next vào thanh điều hướng. Title chừa chỗ Close, grid album dùng chiều cao còn lại.
+- PSI 47 file/0 lỗi parse, API/bytecode AAR và diff check; thêm 3 ca hồi quy UI chưa chạy. Không build lại; APK offline/VI/EN hiện có chưa chứa sửa này. Chi tiết: [MEDIA_VIEWER_FIX.md](MEDIA_VIEWER_FIX.md).
+
+**Build chung 29/12/2026:** offline + Việt/Anh và toàn bộ thay đổi nguồn hiện tại đã compile/build debug thành công. Signature/zipalign đạt; không chạy test/lint/cài thiết bị. Các mục “chưa compile/build” phía dưới là ghi chép trước build. Xem [BUILD_REPORT.md](BUILD_REPORT.md).
+
+## Ngôn ngữ Việt / Anh — 29/12/2026 (chưa compile/build/test)
+
+- Thêm Cá nhân → Thiết lập → Ngôn ngữ: Theo hệ thống, Tiếng Việt, English; dialog trong màn cũ. LocaleManager từ Android 13, override context + lưu preference trên Android cũ.
+- Tách 460 biểu thức tiếng Việt sang resources; thêm nhãn setting, weekday và plural. Bộ EN/VI 410 mục song song, phủ các màn/notification/widget/Audio Coach; định dạng số, lịch và giọng theo lựa chọn. Không đổi dữ liệu buổi tập hoặc dừng GPS khi đổi ngôn ngữ.
+- Kiểm tra tĩnh: 45 Kotlin/0 lỗi parse, XML, key parity/format placeholders và 400 tham chiếu nguồn chính. Thêm 6 ca Robolectric chưa chạy. Chi tiết: [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md).
+
+## Hoàn thiện luồng offline — 29/12/2026 (chưa compile/build/test)
+
+- Sổ tỉnh/thành theo điểm đầu được core chấp nhận, backfill lịch sử qua WAL reader, đếm buổi đã lưu một lần; gợi ý một lần ở buổi tiếp theo, không tự tải hoặc chặn GPS.
+- Tải bền bằng WorkManager: consent/Wi-Fi lưu bền, progress notification, pause/resume/delete, retry mạng/dung lượng, khôi phục style thiếu và tránh callback cancellation tạo trùng/sống lại vùng đã xóa.
+- Trial gate cho tải mới/resume; đã tải vẫn dùng/xóa. Quota chung 500 MB có chỉnh, kiểm tra bộ nhớ trống, cap tính gộp hai style thay vì nhầm limit SDK toàn kho với từng vùng.
+- Giữ source OpenFreeMap nên chỉ tải vùng nhỏ quanh điểm xuất phát; chưa phải gói trọn tỉnh với manifest/checksum/CDN riêng. Chi tiết giới hạn, nguồn API và checklist: [OFFLINE_MAPS.md](OFFLINE_MAPS.md).
+- Kiểm tra tĩnh Kotlin PSI 43 file/0 lỗi parse, API AAR/SDK, XML và diff. Thêm 6 test sổ vùng chưa chạy; không gọi Gradle/build APK.
+
 ## Audio Coach mỗi kilomet (chưa build/test)
 
 - Bỏ giáo án tập luyện, mục tiêu theo buổi, bài tập ngắt quãng và phân tích nâng cao khỏi phạm vi V1. Giữ thống kê cơ bản, kỷ lục cá nhân và mục tiêu tuần hiện có.

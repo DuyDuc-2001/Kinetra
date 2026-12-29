@@ -1,5 +1,7 @@
 package local.kinetra.app.sharing
 
+import local.kinetra.app.tr
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -68,19 +70,19 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var dragged by remember { mutableStateOf<String?>(null) }
     val state by repository.state.collectAsState()
-    LaunchedEffect(Unit) { runCatching { repository.journalHistory() }.onSuccess { history=it }.onFailure { error="Không đọc được danh sách buổi tập." } }
+    LaunchedEffect(Unit) { runCatching { repository.journalHistory() }.onSuccess { history=it }.onFailure { error=tr(R.string.ui_could_not_read_the_workout_list_c733aa) } }
     val inPeriod=remember(history,period) { history.filter { activityDay(it) in period.from..period.to }.sortedBy { it.startedUtcMs } }
     LaunchedEffect(period,inPeriod) {
         selectionReady=false;selected=inPeriod.map { it.sessionId }.toSet();page=0;selectionReady=true
     }
     LaunchedEffect(period.key) {
         positionsKey=null;positions=emptyList();scale=preferences.getFloat("recapScale:${period.key}",1f).toDouble().coerceIn(.6,1.35)
-        runCatching { repository.recapPositions(period.key) }.onSuccess { positions=it;positionsKey=period.key }.onFailure { error="Không đọc được bố cục recap." }
+        runCatching { repository.recapPositions(period.key) }.onSuccess { positions=it;positionsKey=period.key }.onFailure { error=tr(R.string.ui_could_not_read_the_recap_layout_5dff14) }
     }
     LaunchedEffect(period,selected,hide,selectionReady) {
         snapshot=null;error=null
         if(selectionReady) { delay(250);runCatching { repository.recapSnapshot(period.from.toString(),period.to.toString(),selected.toList(),hide) }
-            .onSuccess { snapshot=it }.onFailure { error="Không tổng hợp được kỳ đã chọn. Hãy chọn lại buổi tập." } }
+            .onSuccess { snapshot=it }.onFailure { error=tr(R.string.ui_could_not_summarise_this_period_select_your_work_e15fe8) } }
     }
     LaunchedEffect(positions,positionsReady,period.key,scale) {
         if(positionsReady) { delay(400);runCatching { repository.saveRecapPositions(period.key,positions) };preferences.edit().putFloat("recapScale:${period.key}",scale.toFloat()).apply() }
@@ -105,7 +107,7 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
                 val token=SafeMedia.importBackground(context,uri)
                 val bitmap=withContext(Dispatchers.IO) { checkNotNull(BitmapFactory.decodeFile(SafeMedia.backgroundFile(context,token).absolutePath)) }
                 background=bitmap;backgroundToken=token;backgroundMedia=null
-            }.onFailure { error="Không đọc được ảnh nền. Ảnh nền trước đó được giữ nguyên." }
+            }.onFailure { error=tr(R.string.ui_could_not_read_the_background_image_the_previous_746448) }
         }
     }
     val data=snapshot
@@ -114,7 +116,7 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
     val tiles=if(data!=null)recapTiles(data.sessions,currentPage,scale,positions)else emptyList()
     val overlap=recapOverlaps(tiles)
     val anyOverlap=if(data!=null)(0 until pages).any { recapOverlaps(recapTiles(data.sessions,it,scale,positions)) }else false
-    val title=if(week)"${period.from.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))} – ${period.to.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))}" else "THÁNG ${period.from.monthValue} · ${period.from.year}"
+    val title=if(week)"${period.from.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))} – ${period.to.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))}" else tr(R.string.ui_month_a650e6, period.from.monthValue, period.from.year)
     fun export(all: Boolean) { scope.launch {
         if(preparing)return@launch
         preparing=true
@@ -122,26 +124,26 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
             repository.requireShareAccess();repository.saveRecapPositions(period.key,positions)
             ShareExports.enqueue(context,repository,ExportSpec("recap",hideEndpoints=hide,fromDay=period.from.toString(),toDay=period.to.toString(),sessionIds=selected.toList(),
                 title=title,page=if(all)-1 else currentPage,scale=scale,positions=positions,backgroundMedia=backgroundMedia,backgroundToken=backgroundToken))
-        }.onFailure { error="Không bắt đầu được xuất. Kiểm tra bố cục và quyền rồi thử lại." }
+        }.onFailure { error=tr(R.string.ui_could_not_start_export_check_your_layout_and_acc_d78a3b) }
         preparing=false
     } }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-        RoundAction(R.drawable.ic_arrow_left,"Quay lại",back)
-        Text("Ảnh tổng kết",style=MaterialTheme.typography.titleMedium)
-        RoundAction(R.drawable.ic_settings2,"Đặt lại bố cục",{positions=emptyList();scale=1.0})
+        RoundAction(R.drawable.ic_arrow_left,tr(R.string.ui_back_8a09e0),back)
+        Text(tr(R.string.ui_recap_41bd0e),style=MaterialTheme.typography.titleMedium)
+        RoundAction(R.drawable.ic_settings2,tr(R.string.ui_reset_layout_bf6c06),{positions=emptyList();scale=1.0})
     }
     Row(Modifier.fillMaxWidth().padding(top=14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        FilterChip(week,{week=true},label={Text("Tuần")},modifier=Modifier.weight(1f))
-        FilterChip(!week,{week=false},label={Text("Tháng")},modifier=Modifier.weight(1f))
+        FilterChip(week,{week=true},label={Text(tr(R.string.ui_week_84ec8e))},modifier=Modifier.weight(1f))
+        FilterChip(!week,{week=false},label={Text(tr(R.string.ui_month_0e2b30))},modifier=Modifier.weight(1f))
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        RoundAction(R.drawable.ic_chevron_left,"Kỳ trước",{anchor=if(week)anchor.minusWeeks(1)else anchor.minusMonths(1)})
+        RoundAction(R.drawable.ic_chevron_left,tr(R.string.ui_previous_period_b4062d),{anchor=if(week)anchor.minusWeeks(1)else anchor.minusMonths(1)})
         Text(title,Modifier.weight(1f),style=MaterialTheme.typography.labelMedium)
-        RoundAction(R.drawable.ic_chevron_right,"Kỳ sau",{anchor=if(week)anchor.plusWeeks(1)else anchor.plusMonths(1)})
+        RoundAction(R.drawable.ic_chevron_right,tr(R.string.ui_next_period_5fdc7f),{anchor=if(week)anchor.plusWeeks(1)else anchor.plusMonths(1)})
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        KLink("Kỳ hiện tại",{anchor=LocalDate.now()})
-        KLink("Chọn buổi (${selected.size}/${inPeriod.size})",{choosing=true})
+        KLink(tr(R.string.ui_current_period_2bf0e6),{anchor=LocalDate.now()})
+        KLink(tr(R.string.ui_select_workouts_f3a417, selected.size, inPeriod.size),{choosing=true})
     }
     Row(Modifier.fillMaxWidth().padding(top=9.dp),horizontalArrangement=Arrangement.Center) {
         Box(Modifier.widthIn(max=308.dp).fillMaxWidth().aspectRatio(4f/5f).clip(RoundedCornerShape(18.dp)).onSizeChanged { viewport=it }
@@ -169,61 +171,61 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
                 data?.let { renderer.drawRecap(canvas,it,title,currentPage,scale,positions) }
                 canvas.restore()
             }
-            if(selected.isEmpty())Text("Chọn buổi tập để tạo ảnh",Modifier.align(Alignment.Center),color=androidx.compose.ui.graphics.Color.White)
+            if(selected.isEmpty())Text(tr(R.string.ui_select_workouts_for_your_recap_1061ea),Modifier.align(Alignment.Center),color=androidx.compose.ui.graphics.Color.White)
         }
     }
     Row(Modifier.fillMaxWidth().padding(top=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-        Text(data?.let { "${formatDecimal(it.distanceM/1000)} km · ${formatDuration(it.movingMs)}" } ?: "Đang tổng hợp…",style=MaterialTheme.typography.labelMedium)
+        Text(data?.let { "${formatDecimal(it.distanceM/1000)} km · ${formatDuration(it.movingMs)}" } ?: tr(R.string.ui_summarising_5e140b),style=MaterialTheme.typography.labelMedium)
         if(pages>1)Row(verticalAlignment=Alignment.CenterVertically) {
-            RoundAction(R.drawable.ic_chevron_left,"Trang trước",{page=(currentPage+pages-1)%pages})
+            RoundAction(R.drawable.ic_chevron_left,tr(R.string.ui_previous_page_d676ae),{page=(currentPage+pages-1)%pages})
             Text("${currentPage+1}/$pages",style=MaterialTheme.typography.labelSmall)
-            RoundAction(R.drawable.ic_chevron_right,"Trang sau",{page=(currentPage+1)%pages})
+            RoundAction(R.drawable.ic_chevron_right,tr(R.string.next_page),{page=(currentPage+1)%pages})
         }
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        Text("Cỡ cụm",style=MaterialTheme.typography.labelSmall)
+        Text(tr(R.string.ui_group_size_feb331),style=MaterialTheme.typography.labelSmall)
         Slider(scale.toFloat(),{scale=it.toDouble()},valueRange=.6f..1.35f,modifier=Modifier.weight(1f))
         Text("${(scale*100).toInt()}%",style=MaterialTheme.typography.labelSmall)
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        KLink("Ảnh từ lịch",{scope.launch {
+        KLink(tr(R.string.ui_calendar_photo_f4fb16),{scope.launch {
             runCatching {
                 photos=history.flatMap { repository.sessionMedia(it.sessionId) }.filter { it.kind==MediaKind.PHOTO }
-            }.onFailure { error="Không mở được ảnh từ lịch." }
+            }.onFailure { error=tr(R.string.ui_could_not_open_the_calendar_photo_1aa62b) }
         }})
-        KLink("Gallery",{picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))})
-        KLink("Nền mặc định",{background=null;backgroundMedia=null;backgroundToken=null})
+        KLink(tr(R.string.gallery),{picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))})
+        KLink(tr(R.string.ui_default_background_3740d1),{background=null;backgroundMedia=null;backgroundToken=null})
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Text("Ẩn 100 m đầu/cuối từng tuyến",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+        Text(tr(R.string.ui_hide_the_first_last_100_m_of_each_route_45cd6c),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
         Switch(hide,{hide=it;preferences.edit().putBoolean("hideShareEndpoints",it).apply()})
     }
-    if(overlap || anyOverlap)Text(if(overlap)"Các cụm đang chồng lấn. Kéo ra hoặc giảm cỡ trước khi xuất." else "Có trang khác bị chồng lấn; cần sửa trước khi xuất tất cả.",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+    if(overlap || anyOverlap)Text(if(overlap)tr(R.string.ui_some_groups_overlap_move_or_resize_them_before_e_88bf39) else tr(R.string.ui_another_page_has_overlapping_groups_fix_it_befor_510349),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
     error?.let { Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall) }
     Row(Modifier.fillMaxWidth().padding(top=12.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-        Button(onClick={export(false)},enabled=data!=null && selected.isNotEmpty() && positionsReady && !overlap && !preparing,modifier=Modifier.weight(1f)) { Text("Xuất trang này") }
-        Button(onClick={export(true)},enabled=data!=null && selected.isNotEmpty() && positionsReady && !anyOverlap && !preparing,modifier=Modifier.weight(1f)) { Text("Xuất tất cả ($pages)") }
+        Button(onClick={export(false)},enabled=data!=null && selected.isNotEmpty() && positionsReady && !overlap && !preparing,modifier=Modifier.weight(1f)) { Text(tr(R.string.ui_export_this_page_3bd6fa)) }
+        Button(onClick={export(true)},enabled=data!=null && selected.isNotEmpty() && positionsReady && !anyOverlap && !preparing,modifier=Modifier.weight(1f)) { Text(tr(R.string.ui_export_all_5ffdac, pages)) }
     }
-    Text("PNG 1440 × 1800 · Tổng tính theo toàn bộ buổi đã chọn · Ảnh nền Gallery không thêm vào album.",Modifier.padding(top=8.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    if(choosing)AlertDialog(onDismissRequest={choosing=false},title={Text("Chọn buổi tập")},text={Column {
-        TextButton(onClick={selected=if(selected.size==inPeriod.size)emptySet()else inPeriod.map { it.sessionId }.toSet()}) { Text("Chọn tất cả / Bỏ chọn") }
+    Text(tr(R.string.ui_png_1440_1800_totals_include_all_selected_workou_7c074b),Modifier.padding(top=8.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    if(choosing)AlertDialog(onDismissRequest={choosing=false},title={Text(tr(R.string.ui_select_workouts_2d58bb))},text={Column {
+        TextButton(onClick={selected=if(selected.size==inPeriod.size)emptySet()else inPeriod.map { it.sessionId }.toSet()}) { Text(tr(R.string.ui_select_all_deselect_all_169581)) }
         LazyColumn(Modifier.heightIn(max=420.dp)) { items(inPeriod,key={it.sessionId}) { item ->
             Row(Modifier.fillMaxWidth().clickable { selected=if(item.sessionId in selected)selected-item.sessionId else selected+item.sessionId },verticalAlignment=Alignment.CenterVertically) {
                 Checkbox(item.sessionId in selected,{checked->selected=if(checked)selected+item.sessionId else selected-item.sessionId})
                 Text("${activityDate(item)} · ${item.sport.label()} · ${formatDecimal(item.distanceM/1000)} km",style=MaterialTheme.typography.bodySmall)
             }
         } }
-    }},confirmButton={TextButton(onClick={choosing=false;page=0}) { Text("Áp dụng") }})
-    photos?.let { list -> AlertDialog(onDismissRequest={photos=null},title={Text("Ảnh từ lịch")},text={
+    }},confirmButton={TextButton(onClick={choosing=false;page=0}) { Text(tr(R.string.ui_apply_1e948c)) }})
+    photos?.let { list -> AlertDialog(onDismissRequest={photos=null},title={Text(tr(R.string.ui_calendar_photo_f4fb16))},text={
         LazyColumn(Modifier.heightIn(max=420.dp)) {
-            if(list.isEmpty())item { Text("Chưa có ảnh chụp trong buổi tập.") }
+            if(list.isEmpty())item { Text(tr(R.string.ui_no_workout_photos_yet_181796)) }
             items(list.chunked(3)) { row -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 row.forEach { item -> Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp)).clickable { scope.launch {
                     runCatching { checkNotNull(repository.mediaPhoto(item.id)) }.onSuccess { background=it;backgroundMedia=item.id;backgroundToken=null;photos=null }
-                        .onFailure { error="Không đọc được ảnh nền. Giữ nguyên nền trước đó." }
+                        .onFailure { error=tr(R.string.ui_could_not_read_the_background_image_keeping_the_99781f) }
                 } }) { MediaThumbnail(repository,item,true,state.mediaRevision,Modifier.fillMaxSize()) } }
                 repeat(3-row.size){Spacer(Modifier.weight(1f))}
             } }
         }
-    },confirmButton={TextButton(onClick={photos=null}) { Text("Đóng") }}) }
+    },confirmButton={TextButton(onClick={photos=null}) { Text(tr(R.string.ui_close_d2b73a)) }}) }
 }

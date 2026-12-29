@@ -18,9 +18,22 @@ class KinetraApp : Application() {
     lateinit var repository: ActivityRepository
         private set
     internal val offlineMaps by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { local.kinetra.app.ui.OfflineMapStore(this) }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.configurationChanged(this)
+    }
+    internal fun refreshLanguageSurfaces() {
+        if (!::repository.isInitialized) return
+        offlineMaps.refreshLabels()
+        repository.scope.launch { runCatching { KinetraWidgets.update(this@KinetraApp) } }
+    }
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.initialize(this)
         repository = ActivityRepository(this)
+        OfflineVisits.restore(this)
+        // Restore only previously consented downloads; no GPS or automatic new download.
+        offlineMaps
         runCatching { local.kinetra.app.sharing.ShareExports.installCleanup(this) }
         getSharedPreferences("settings",Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(widgetPreferences)
     }
@@ -55,6 +68,7 @@ class ActivityRepository(context: Context) {
     @Volatile var visible = false
     private var routeSession: String? = null
     private var routeCursor = 0L
+    private val offlineStartsRecorded = mutableSetOf<String>()
 
     init {
         val prefs = context.getSharedPreferences("installation", Context.MODE_PRIVATE)
@@ -87,19 +101,19 @@ class ActivityRepository(context: Context) {
     private fun fail(error: Throwable) {
         // Keep coordinates, database paths and raw platform exceptions out of UI/logs.
         val message = when (error) {
-            is CoreException.AccessDenied -> "Camera và nhật ký ảnh cần quyền dùng thử hoặc Premium."
-            is CoreException.AlreadyActive -> "Đang có một buổi tập. Hãy mở lại buổi đó."
-            is CoreException.ClockChanged -> "Đồng hồ thiết bị đã đổi. Hãy mở lại ứng dụng để khôi phục."
-            is CoreException.InvalidTransition, is CoreException.NotFound -> "Thao tác đã hết hiệu lực. Hãy mở buổi tập hiện tại."
-            is SecurityException -> "Cần quyền vị trí để ghi hành trình."
-            else -> "Không thể lưu hoặc đọc dữ liệu. Hãy kiểm tra dung lượng rồi thử lại."
+            is CoreException.AccessDenied -> tr(R.string.ui_the_camera_and_photo_diary_require_a_trial_or_pr_ebfb81)
+            is CoreException.AlreadyActive -> tr(R.string.ui_a_workout_is_already_active_open_it_to_continue_30685c)
+            is CoreException.ClockChanged -> tr(R.string.ui_the_device_clock_changed_reopen_the_app_to_recov_7ef8cb)
+            is CoreException.InvalidTransition, is CoreException.NotFound -> tr(R.string.ui_this_action_is_no_longer_available_open_your_cur_a79c43)
+            is SecurityException -> tr(R.string.ui_location_permission_is_required_to_record_your_r_3b7a2d)
+            else -> tr(R.string.ui_could_not_save_or_read_data_check_storage_and_tr_05971d)
         }
         mutable.value = mutable.value.copy(error = message)
     }
 
     fun clearError() { scope.launch { mutable.value = mutable.value.copy(error = null) } }
     fun reportLocationDisabled() { scope.launch {
-        mutable.value = mutable.value.copy(error = "GPS đang tắt. Bật vị trí để ghi tuyến; buổi tập vẫn được giữ.")
+        mutable.value = mutable.value.copy(error = tr(R.string.ui_gps_is_off_enable_location_to_record_your_route_260a22))
     } }
     fun now() = SystemClock.elapsedRealtime()
 
@@ -122,6 +136,8 @@ class ActivityRepository(context: Context) {
             recovery = false, lastSaved = if (s.phase == Phase.SAVED) s else null)
         refreshJournalAccess()
         if(finished)scope.launch { runCatching { KinetraWidgets.update(appContext) } }
+        if (s.phase == Phase.SAVED) OfflineVisits.saved(appContext, session)
+        if (s.phase == Phase.DISCARDED) OfflineVisits.discarded(appContext, session)
         if (s.phase == Phase.DISCARDED) scope.launch {
             runCatching {
                 core.discardedMediaIds(session).forEach { id ->
@@ -149,6 +165,14 @@ class ActivityRepository(context: Context) {
     fun ingest(session: String, sample: LocationSample) {
         if (mutable.value.current?.sessionId != session) return
         mutable.value = mutable.value.copy(current = core.ingest(session, sample))
+        if (mutable.value.current?.phase == Phase.RECORDING && session !in offlineStartsRecorded) {
+            // Use the first accepted core point, not a rejected/weak raw platform fix.
+            val first = core.routeSince(session, 0L).points.firstOrNull()
+            if (first != null) {
+                offlineStartsRecorded.add(session)
+                OfflineVisits.recordStart(appContext, session, first.latitude, first.longitude)
+            }
+        }
         if (visible && routeSession == session) loadRoute(session)
     }
 
@@ -232,6 +256,13 @@ class ActivityRepository(context: Context) {
         val item = core.authorizedMedia(id, System.currentTimeMillis())
         check(item.kind == MediaKind.VIDEO)
         mediaFiles.original(item).also { check(it.isFile) }
+    }
+
+    suspend fun syncOfflineVisits() = withContext(sharingDispatcher) {
+        sharingCore.history().forEach { saved ->
+            val point = sharingCore.routeSince(saved.sessionId, 0L).points.firstOrNull()
+            if (point != null) OfflineVisits.recordStart(appContext, saved.sessionId, point.latitude, point.longitude, saved = true)
+        }
     }
 
     val ownerId: String get() = "local-owner"

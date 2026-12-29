@@ -1,3 +1,29 @@
+# Build tích lũy: media, bản đồ, GPS trước Start, hồ sơ và icon — 29/12/2026
+
+`:app:assembleDebug --offline` **BUILD SUCCESSFUL ngay lần đầu**: 16 giây; 38 task, 12 chạy/26 up-to-date. Rust/native không đổi và được dùng lại từ build trước. Toàn bộ nguồn Android mới và tài nguyên song ngữ/icon PNG đã biên dịch, đóng gói.
+
+- APK đường dẫn chuẩn: `android/app/build/outputs/apk/debug/app-debug.apk` — **60.662.864 byte** (~58 MiB hiển thị).
+- SHA-256: `9d862244c313469d82e1ceb6e6451063c653bd9cdddf9d43b770ace0503fc664`.
+- `apksigner verify`: exit 0. `zipalign -c -P 16 4`: exit 0.
+- Gồm các sửa sau APK trước: khung viewer/footer media, credit ⓘ/map theme/sport marker, nút giữa Start và ripple tròn, popup Settings vị trí và preview GPS, chỉnh tên/ảnh hồ sơ, bỏ Nhịp tập luyện và ba icon PNG gốc.
+- Không chạy unit test/lint, không cài/mở app trên điện thoại, không nghiệm thu hành vi. Build pass không thay thế kiểm tra viewer/GPS/Settings/ảnh và icon trên thiết bị.
+- Chỉ còn warning cũ về system bar deprecated và tên tham số override MapLibre. Không sửa thêm nguồn sau APK này. Log: `.tools/apk-current-build.log`.
+
+---
+
+# Build offline map + Việt/Anh — 29/12/2026
+
+`:app:assembleDebug --offline` **BUILD SUCCESSFUL** (lần build lại: 26 giây, 38 task: 6 chạy, 32 up-to-date). Rust host/ARM64/x86_64 và UniFFI đã sinh/biên dịch. Tài nguyên hai ngôn ngữ, offline WorkManager/Geocoder và Android Kotlin được đóng gói thành công.
+
+- APK: `artifacts/Kinetra-debug-20261229-offline-VI-EN.apk` (60.662.781 byte, khoảng 57,85 MiB), ký debug; gồm các thay đổi tích lũy trên working tree hiện tại.
+- SHA-256: `6e72b5389fb85fd3968b857ae1ac559bb8088d1899cf7a78e74d748d25a61c20`.
+- `apksigner verify` và `zipalign -c -P 16 4` đạt. Không cài lên thiết bị, không chạy unit test/lint hay nghiệm thu chức năng trong lần này.
+- Compiler phát hiện và đã sửa: thiếu import Compose Canvas trong Camera; import matchParentSize không hợp lệ trong avatar; nullable callback MapLibre, constructor LatLngBounds nội bộ (chuyển sang Builder), camera target nullable trong offline picker.
+- Còn warning API màu system bar deprecated và tên tham số override MapLibre; không chặn đóng gói. Log: `.tools/apk-current-build.log`.
+- Các ghi chú chưa compile/build bên dưới hoặc trong tài liệu đợt review là trạng thái lịch sử; bản nguồn hiện đã compile/build. Test và thử nghiệm thực địa vẫn chưa chạy.
+
+---
+
 # Build và cài bản sửa review — 28/12/2026
 
 `:app:assembleDebug` **BUILD SUCCESSFUL** với Rust 1.88.0, NDK r27c và JDK 17. Build đã sinh lại UniFFI cùng thư viện ARM64/x86_64, sau đó biên dịch toàn bộ thay đổi camera review, media inset, nối GPS/metrics, zoom tuyến và thanh điều hướng chỉ còn icon.

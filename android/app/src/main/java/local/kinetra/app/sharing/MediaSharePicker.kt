@@ -1,5 +1,7 @@
 package local.kinetra.app.sharing
 
+import local.kinetra.app.tr
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -43,14 +45,14 @@ private data class CalendarMedia(val item: MediaItem,val day: LocalDate)
             entries=activities.flatMap { activity -> repository.sessionMedia(activity.sessionId).map { CalendarMedia(it,activityDay(activity)) } }
                 .sortedBy { it.item.capturedUtcMs }
             dayOnly=entries.any { it.day==day }
-        }.onFailure { error="Không đọc được media trong kỳ này." }
+        }.onFailure { error=tr(R.string.ui_could_not_read_media_for_this_period_6cf130) }
         loading=false
     }
     val shown=entries.filter { !dayOnly || it.day==day }
     fun toggle(id: String) {
         if(id in selected)selected=selected-id
         else if(selected.size<200)selected=selected+id
-        else error="Chọn tối đa 200 tệp mỗi lần. Hãy chia thành nhiều nhóm."
+        else error=tr(R.string.ui_select_up_to_200_files_at_a_time_split_larger_se_671c23)
     }
     fun prepare() { scope.launch {
         if(preparing || selected.isEmpty())return@launch
@@ -59,25 +61,25 @@ private data class CalendarMedia(val item: MediaItem,val day: LocalDate)
             val visible=shown.map { it.item.id }.toSet()
             check(selected.all { it in visible })
             ShareExports.enqueue(context,repository,ExportSpec("originals",mediaIds=selected))
-        }.onFailure { error="Không chuẩn bị được chia sẻ. Hãy kiểm tra quyền hoặc chọn ít tệp hơn." }
+        }.onFailure { error=tr(R.string.ui_could_not_prepare_sharing_check_your_access_or_s_d4e536) }
         preparing=false
     } }
-    PageHeader("Chia sẻ từ lịch") { RoundAction(R.drawable.ic_x,"Đóng",back) }
+    PageHeader(tr(R.string.ui_share_from_calendar_ef351c)) { RoundAction(R.drawable.ic_x,tr(R.string.ui_close_d2b73a),back) }
     Row(Modifier.fillMaxWidth().padding(top=14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        FilterChip(dayOnly,{dayOnly=true;selected=selected.filter { id->entries.any { it.item.id==id && it.day==day } }},label={Text("Ngày ${day.dayOfMonth}/${day.monthValue}")},modifier=Modifier.weight(1f))
-        FilterChip(!dayOnly,{dayOnly=false},label={Text("Tháng ${month.monthValue}")},modifier=Modifier.weight(1f))
+        FilterChip(dayOnly,{dayOnly=true;selected=selected.filter { id->entries.any { it.item.id==id && it.day==day } }},label={Text(tr(R.string.ui_day_08acee, day.dayOfMonth, day.monthValue))},modifier=Modifier.weight(1f))
+        FilterChip(!dayOnly,{dayOnly=false},label={Text(tr(R.string.ui_month_0b2817, month.monthValue))},modifier=Modifier.weight(1f))
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-        Text("Đã chọn ${selected.size}",style=MaterialTheme.typography.titleSmall)
+        Text(tr(R.string.ui_selected_effcab, selected.size),style=MaterialTheme.typography.titleSmall)
         TextButton(onClick={
             val ids=shown.map { it.item.id }
             if(ids.all { it in selected })selected=selected-ids.toSet()
             else if(ids.size<=200)selected=selected+ids.filterNot { it in selected }
-            else error="Tháng này có hơn 200 tệp. Chọn từng nhóm để chia sẻ."
-        },enabled=shown.isNotEmpty()) { Text(if(shown.all { it.item.id in selected })"Bỏ chọn" else "Chọn tất cả") }
+            else error=tr(R.string.ui_this_month_has_more_than_200_files_select_smalle_5ff614)
+        },enabled=shown.isNotEmpty()) { Text(if(shown.all { it.item.id in selected })tr(R.string.ui_deselect_cdf5d1) else tr(R.string.ui_select_all_d14d3f)) }
     }
     if(loading)CircularProgressIndicator()
-    else if(shown.isEmpty())Text("Không có ảnh hoặc video trong phạm vi này.",Modifier.padding(vertical=20.dp),style=MaterialTheme.typography.bodySmall)
+    else if(shown.isEmpty())Text(tr(R.string.ui_no_photos_or_videos_in_this_selection_4fc6cb),Modifier.padding(vertical=20.dp),style=MaterialTheme.typography.bodySmall)
     else LazyVerticalGrid(GridCells.Fixed(3),modifier=Modifier.fillMaxWidth().height(305.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         items(shown,key={it.item.id}) { entry ->
             val order=selected.indexOf(entry.item.id)
@@ -93,9 +95,9 @@ private data class CalendarMedia(val item: MediaItem,val day: LocalDate)
             }
         }
     }
-    Text("Chia sẻ bản sao không chèn kết quả. Muốn chèn thông số, mở ảnh/video và dùng Story Editor. Metadata vị trí được loại khỏi bản sao.",
+    Text(tr(R.string.ui_share_copies_without_results_to_add_stats_open_a_af002a),
         Modifier.padding(vertical=12.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     error?.let { Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall) }
-    Button(onClick=::prepare,enabled=selected.isNotEmpty() && !preparing,modifier=Modifier.fillMaxWidth()) { Text(if(preparing)"Đang chuẩn bị…" else "Chuẩn bị chia sẻ (${selected.size})") }
-    TextButton(onClick=::prepare,enabled=selected.isNotEmpty() && !preparing,modifier=Modifier.fillMaxWidth()) { Text("Lưu bản sao tệp đã chọn") }
+    Button(onClick=::prepare,enabled=selected.isNotEmpty() && !preparing,modifier=Modifier.fillMaxWidth()) { Text(if(preparing)tr(R.string.ui_preparing_c51dbc) else tr(R.string.ui_preparing_to_share_c0b214, selected.size)) }
+    TextButton(onClick=::prepare,enabled=selected.isNotEmpty() && !preparing,modifier=Modifier.fillMaxWidth()) { Text(tr(R.string.ui_save_copies_of_selected_files_b9186e)) }
 }

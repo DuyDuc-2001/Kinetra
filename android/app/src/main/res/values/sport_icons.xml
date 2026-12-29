@@ -1,0 +1,6 @@
+<resources>
+    <!-- Sprite aliases. Render through Glyph/SportAssetIcon to select the original panel. -->
+    <item type="drawable" name="ic_sport_running">@drawable/sport_icons</item>
+    <item type="drawable" name="ic_sport_walking">@drawable/sport_icons</item>
+    <item type="drawable" name="ic_sport_cycling">@drawable/sport_icons</item>
+</resources>

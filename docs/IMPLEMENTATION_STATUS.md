@@ -1,4 +1,26 @@
-# Trạng thái triển khai — 28/12/2026
+# Trạng thái triển khai — cập nhật offline 29/12/2026
+
+**Plan controls mới đã triển khai sau APK:** Start chỉ ở nút lớn; nav giữa dùng activity/chỉ điều hướng; audio có switch trực tiếp ở Record/Cá nhân và gear/Thử giọng. **Chưa compile/build/test**; [START_AND_AUDIO_CONTROLS.md](START_AND_AUDIO_CONTROLS.md).
+
+**Sau APK 11:01:** bỏ dòng phụ hồ sơ; sửa nháy khi đổi ngôn ngữ bằng cập nhật UI tại chỗ và giữ Activity. Nguồn mới **chưa compile/build/test**; [LANGUAGE_FLICKER_FIX.md](LANGUAGE_FLICKER_FIX.md).
+
+**Cập nhật build theo yêu cầu mới nhất:** toàn bộ mã sửa đã compile/build debug thành công (16 giây), signature/zipalign đạt. APK ở `android/app/build/outputs/apk/debug/app-debug.apk`. **Chưa chạy test/lint hoặc nghiệm thu thiết bị**. Các ghi chú “chưa compile/build” bên dưới ghi lại thời điểm trước build này. Xem [BUILD_REPORT.md](BUILD_REPORT.md).
+
+**Hồ sơ/icon sau APK:** sửa tên và ảnh trong Edit profile, bỏ chữ Nhịp tập luyện; ba icon môn lấy nguyên PNG người dùng, dùng chung UI. **Chưa compile/build/test**; [PROFILE_AND_SPORT_ICONS.md](PROFILE_AND_SPORT_ICONS.md).
+
+**GPS trước Start sau APK:** popup mở Settings khi vị trí tắt; Record có bản đồ/GPS preview chỉ trong foreground, không tạo buổi và có handoff sang tracking. **Chưa compile/build/test**; [PRESTART_GPS.md](PRESTART_GPS.md).
+
+**Nút giữa sau APK:** ripple tròn; từ màn khác mở setup, đúng setup mới Start qua quyền/đếm ngược, có phiên chỉ mở lại. **Chưa compile/build/test**; [RECORD_BUTTON_FIX.md](RECORD_BUTTON_FIX.md).
+
+**Sửa bản đồ sau APK:** credit ⓘ dưới phải, sport marker ở GPS cuối, snapshot light/dark riêng và fallback cho buổi cũ. Nguồn mới **chưa compile/build/test**; [MAP_PRESENTATION_FIX.md](MAP_PRESENTATION_FIX.md).
+
+**Sửa sau APK 29/12:** viewer Photo/Video vẫn cắt footer trên máy người dùng; đã thay khung dialog/insets và ghim hàng nút, giới hạn ảnh theo HTML. Mã sửa mới **chưa compile/build/test**; [MEDIA_VIEWER_FIX.md](MEDIA_VIEWER_FIX.md).
+
+**Build chung 29/12/2026:** mã offline và Việt/Anh hiện đã compile/build debug, signature/zipalign đạt. Test/lint và nghiệm thu thiết bị vẫn chưa chạy; các ghi chú chưa build bên dưới là lịch sử trước lần này. [BUILD_REPORT.md](BUILD_REPORT.md).
+
+**Ngôn ngữ 29/12/2026:** thêm chọn Theo hệ thống/Việt/Anh trong Cá nhân, resources hai ngôn ngữ, locale cho widget/thông báo/TTS; chưa compile/build/test. Xem [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md).
+
+**M4 mới:** đã nối sổ lượt theo tỉnh/thành, gợi ý ở buổi thứ hai, tải nền WorkManager có Wi-Fi/notification/retry, khôi phục sau chết tiến trình và quota chung. Đây là vùng nhỏ OpenFreeMap, chưa phải gói trọn tỉnh/CDN/checksum của mục 4.1. **Chưa compile/build/test**. Xem [OFFLINE_MAPS.md](OFFLINE_MAPS.md). Các đoạn dưới giữ kết quả lịch sử của những đợt trước.
 
 **Trạng thái mã mới nhất:** đã nối nguồn M3 và M5b/M5c: Camera/Calendar ảnh, Story Editor ảnh/video, chia sẻ nhiều tệp, widget và recap tuần/tháng. Bám HTML gốc. **M3/M5 đã build debug thành công; chưa chạy test/lint hoặc thử trên máy. Sửa popup quyền lần mở đầu được làm sau build, chưa compile/build lại.** Xem [SHARING_WIDGET_RECAP.md](SHARING_WIDGET_RECAP.md), [M3_CAMERA_CALENDAR.md](M3_CAMERA_CALENDAR.md) và [PENDING_CHANGES.md](PENDING_CHANGES.md). [BUILD_REPORT.md](BUILD_REPORT.md) phân biệt lần build M3/M5 mới với kết quả 19 Rust + 6 JVM của APK cũ.
 

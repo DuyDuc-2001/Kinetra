@@ -1,13 +1,13 @@
 package local.kinetra.app.ui
 
+import local.kinetra.app.tr
+
 import kotlinx.coroutines.delay
 import android.content.ComponentCallbacks
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
 import android.view.MotionEvent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -49,23 +48,16 @@ private enum class MapLoadState { Loading, Ready, Failed }
 
 @Composable
 fun RouteMap(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: Boolean = true,
-    emptyLabel: String = "Chờ tuyến GPS", cameraKey: String? = null) {
+    emptyLabel: String = tr(R.string.ui_waiting_for_a_gps_route_736e66), cameraKey: String? = null) {
     if (!LocalNativeMapsEnabled.current || LocalInspectionMode.current) {
         RouteFallback(points, modifier, showHint, emptyLabel)
         return
     }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val dark = MaterialTheme.colorScheme.background.red < .1f
+    val dark = LocalKinetraDarkTheme.current
     var state by remember { mutableStateOf(MapLoadState.Loading) }
     var retry by remember { mutableIntStateOf(0) }
-    var showCredits by remember { mutableStateOf(true) }
-    LaunchedEffect(state) {
-        if (state == MapLoadState.Ready && showCredits) {
-            delay(5_000)
-            showCredits = false
-        }
-    }
     val controller = remember(context) {
         // A map/GPU initialization failure must not affect recording or stored results.
         try { StreetMapController(context) { state = it } }
@@ -112,34 +104,26 @@ fun RouteMap(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: 
             Surface(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 24.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = .94f), shape = RoundedCornerShape(10.dp)) {
                 Row(Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (controller == null || state == MapLoadState.Failed) "Không tải được bản đồ · GPS vẫn hoạt động" else "Đang tải bản đồ…",
+                    Text(if (controller == null || state == MapLoadState.Failed) tr(R.string.ui_map_unavailable_gps_is_still_working_2bc08d) else tr(R.string.ui_loading_map_23b368),
                         style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f, fill = false).padding(vertical = 6.dp))
-                    if (controller != null && state == MapLoadState.Failed) TextButton(onClick = { retry++ }) { Text("Thử lại", fontSize = 10.sp) }
+                    if (controller != null && state == MapLoadState.Failed) TextButton(onClick = { retry++ }) { Text(tr(R.string.ui_retry_e353f2), fontSize = 10.sp) }
                 }
             }
         }
         if (controller != null && state == MapLoadState.Ready && points.isNotEmpty()) {
             IconButton(onClick = controller::recenter, modifier = Modifier.align(Alignment.CenterEnd).padding(4.dp)) {
                 Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .9f)) {
-                    Glyph(R.drawable.ic_navigation, "Về tuyến GPS", Modifier.padding(7.dp).size(17.dp), MaterialTheme.colorScheme.primary)
+                    Glyph(R.drawable.ic_navigation, tr(R.string.ui_return_to_gps_route_485342), Modifier.padding(7.dp).size(17.dp), MaterialTheme.colorScheme.primary)
                 }
             }
         }
         if (controller != null && state == MapLoadState.Ready && points.isEmpty()) {
             Surface(Modifier.align(Alignment.Center).padding(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .9f),
                 shape = RoundedCornerShape(12.dp)) {
-                Text(emptyLabel, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                Text(emptyLabel, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
             }
         }
-        // Show credits initially, then retain the SDK's compact information button.
-        // OSMF interactive-map guidelines permit collapsing after five seconds.
-        if (showCredits && state == MapLoadState.Ready) Row(Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.surface.copy(alpha = .9f)).padding(horizontal = 4.dp, vertical = 2.dp)) {
-            Text("© OpenStreetMap", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.openstreetmap.org/copyright".toUri())) })
-            Text(" · ", fontSize = 10.sp)
-            Text("© OpenMapTiles", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, "https://openmaptiles.org/".toUri())) })
-        }
+        MapAttributionControl(Modifier.align(Alignment.BottomEnd).padding(4.dp))
     }
 }
 
@@ -178,7 +162,7 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
         view.getMapAsync { ready ->
             if (!destroyed) {
                 map = ready
-                ready.uiSettings.isAttributionEnabled = true
+                ready.uiSettings.isAttributionEnabled = false
                 ready.uiSettings.isLogoEnabled = false
                 ready.setMaxZoomPreference(18.0)
                 ready.addOnCameraMoveStartedListener { reason ->

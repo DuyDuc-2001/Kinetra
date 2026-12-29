@@ -28,7 +28,7 @@ class TrackingService : Service(), LocationListener {
         super.onCreate()
         locations = getSystemService(LocationManager::class.java)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Buổi tập đang diễn ra", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, tr(R.string.ui_workout_in_progress_7b6458), NotificationManager.IMPORTANCE_LOW)
         )
     }
 
@@ -90,10 +90,15 @@ class TrackingService : Service(), LocationListener {
                 while (isActive) { delay(1000); repository.submit { tick() } }
             }
             try {
+                WorkoutGpsOwnership.active = true
                 locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0f, this, Looper.getMainLooper())
             } catch (_: SecurityException) {
                 repository.submit { throw SecurityException() }
                 stopTracking()
+            } catch (_: IllegalArgumentException) {
+                WorkoutGpsOwnership.active = false
+                // An unavailable provider warns without pausing/ending an explicitly started workout.
+                repository.reportLocationDisabled()
             }
         }
         return START_NOT_STICKY
@@ -114,25 +119,27 @@ class TrackingService : Service(), LocationListener {
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
 
     private fun notification(s: ActivitySnapshot?): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, tr(R.string.ui_workout_in_progress_7b6458), NotificationManager.IMPORTANCE_LOW))
         val id = s?.sessionId ?: session.orEmpty()
         val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val content = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val privateMode = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("privateNotification", false)
         val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(s?.sport?.label() ?: "Kinetra")
-            .setContentText(if (privateMode) (s?.phase?.label() ?: "Đang chuẩn bị") else s?.let {
+            .setContentText(if (privateMode) (s?.phase?.label() ?: tr(R.string.ui_preparing_83d626)) else s?.let {
                 "${it.phase.label()} · ${formatActiveDuration(it)} · ${formatDecimal(it.distanceM/1000)} km"
-            } ?: "Đang chuẩn bị ghi GPS")
+            } ?: tr(R.string.ui_preparing_gps_recording_3d189e))
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(content)
             .setVisibility(if (privateMode) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
         if (s != null) {
             if (!privateMode) {
-                val speed = if (s.phase == Phase.MANUAL_PAUSED || s.phase == Phase.AUTO_PAUSED) "0,0" else s.speedMps?.let { formatDecimal(it*3.6, 1) } ?: "—"
-                val detail = if (s.sport == Sport.CYCLING) "${s.avgSpeedMps?.let { formatDecimal(it*3.6,1) } ?: "—"} km/h TB" else "${formatPace(s.paceSecPerKm)} /km"
+                val speed = if (s.phase == Phase.MANUAL_PAUSED || s.phase == Phase.AUTO_PAUSED) formatDecimal(0.0, 1) else s.speedMps?.let { formatDecimal(it*3.6, 1) } ?: "—"
+                val detail = if (s.sport == Sport.CYCLING) tr(R.string.average_speed, s.avgSpeedMps?.let { formatDecimal(it*3.6,1) } ?: "—") else "${formatPace(s.paceSecPerKm)} /km"
                 builder.setStyle(NotificationCompat.BigTextStyle().bigText(
                     "${s.phase.label()} · ${formatActiveDuration(s)}\n${formatDecimal(s.distanceM/1000)} km" +
-                        (if (s.sport != Sport.WALKING) " · $speed km/h" else "") + "\n$detail · ${s.estimatedKcal.toInt()} kcal ước tính"))
+                        (if (s.sport != Sport.WALKING) " · $speed km/h" else "") + tr(R.string.ui_estimated_kcal_1cc972, detail, s.estimatedKcal.toInt())))
             }
             val paused = s.phase != Phase.RECORDING
             val action = if (paused) RESUME else PAUSE
@@ -140,13 +147,13 @@ class TrackingService : Service(), LocationListener {
             val command = Intent(this, TrackingService::class.java).setAction(action)
                 .putExtra(EXTRA_SESSION, s.sessionId).putExtra(EXTRA_COMMAND, commandId)
                 .setData(android.net.Uri.parse("kinetra://action/${s.sessionId}/${s.revision}/$action"))
-            builder.addAction(0, if (paused) "Tiếp tục" else "Tạm dừng", PendingIntent.getService(this, 1, command,
+            builder.addAction(0, if (paused) tr(R.string.ui_resume_5d92d0) else tr(R.string.ui_pause_b8d3bf), PendingIntent.getService(this, 1, command,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             if (paused) {
                 val finish = Intent(this, MainActivity::class.java).putExtra("confirmFinish", s.sessionId)
                     .setData(android.net.Uri.parse("kinetra://finish/${s.sessionId}"))
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                builder.addAction(0, "Kết thúc", PendingIntent.getActivity(this, 2, finish,
+                builder.addAction(0, tr(R.string.ui_finish_9c1ae4), PendingIntent.getActivity(this, 2, finish,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             }
         }
@@ -156,12 +163,14 @@ class TrackingService : Service(), LocationListener {
     private fun stopTracking() {
         closeAudioCoach()
         locations.removeUpdates(this)
+        WorkoutGpsOwnership.active = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
     override fun onDestroy() {
         closeAudioCoach()
         locations.removeUpdates(this)
+        WorkoutGpsOwnership.active = false
         serviceScope.cancel()
         super.onDestroy()
     }

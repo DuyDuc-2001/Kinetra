@@ -1,8 +1,10 @@
 package local.kinetra.app.sharing
+import local.kinetra.app.R
+
+import local.kinetra.app.tr
 
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,7 +22,7 @@ import kotlinx.coroutines.delay
 import local.kinetra.app.KinetraApp
 import local.kinetra.app.ui.KinetraTheme
 
-class ShareStudioActivity: ComponentActivity() {
+class ShareStudioActivity: local.kinetra.app.LocalizedActivity() {
     private val repository get()=(application as KinetraApp).repository
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,11 +48,11 @@ class ShareStudioActivity: ComponentActivity() {
                     Surface(Modifier.fillMaxWidth().fillMaxHeight(if(mode=="recap")1f else .96f),shape=RoundedCornerShape(topStart=26.dp,topEnd=26.dp)) {
                         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=14.dp)) {
                             when {
-                                !state.ready -> { CircularProgressIndicator();Text("Đang đọc dữ liệu…") }
+                                !state.ready -> { CircularProgressIndicator();Text(tr(R.string.ui_loading_data_70ddeb)) }
                                 state.journalAccess?.canViewJournal!=true -> {
-                                    Text("Tính năng dành cho dùng thử/Premium",style=MaterialTheme.typography.titleMedium)
-                                    Text("Ảnh và buổi tập đã lưu vẫn được giữ. Chức năng mua/khôi phục gói chưa được mở trong bản phát triển này.",Modifier.padding(vertical=14.dp))
-                                    TextButton(onClick=::finish) { Text("Quay lại") }
+                                    Text(tr(R.string.ui_available_with_a_trial_or_premium_11c23d),style=MaterialTheme.typography.titleMedium)
+                                    Text(tr(R.string.ui_saved_photos_and_workouts_are_kept_purchases_and_0179c6),Modifier.padding(vertical=14.dp))
+                                    TextButton(onClick=::finish) { Text(tr(R.string.ui_back_8a09e0)) }
                                 }
                                 mode=="recap" -> RecapEditor(repository,::finish,intent.getStringExtra("anchor"),intent.getBooleanExtra("week",true))
                                 mode=="media" -> MediaSharePicker(repository,intent.getStringExtra("day"),intent.getStringExtra("session"),::finish)

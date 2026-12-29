@@ -2,9 +2,11 @@ package local.kinetra.app
 
 import android.Manifest
 import android.content.Intent
+import android.location.LocationManager
+import android.provider.Settings
+import androidx.core.location.LocationManagerCompat
 import android.content.pm.PackageManager
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
@@ -17,33 +19,83 @@ import kotlinx.coroutines.launch
 import uniffi.kinetra_core.*
 import java.util.UUID
 
-class MainActivity : ComponentActivity() {
+class MainActivity : local.kinetra.app.LocalizedActivity() {
     private val repository get() = (application as KinetraApp).repository
     private var widgetRequest by mutableStateOf<String?>(null)
     private var finishRequest by mutableStateOf<String?>(null)
     private var grantedStart: (() -> Unit)? = null
     private var initialRequestInFlight = false
+    private var locationPromptHandled = false
+    private var locationPromptVisible by mutableStateOf(false)
+    private var locationRefresh by mutableIntStateOf(0)
+    private val locationSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        locationRefresh++
+    }
     private val initialPermissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         initialRequestInFlight = false
         completePendingStart()
+        locationRefresh++
+        maybePromptLocation()
     }
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         completePendingStart()
+        locationRefresh++
+        maybePromptLocation()
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        locationPromptHandled = savedInstanceState?.getBoolean("locationPromptHandled") ?: false
+        locationPromptVisible = savedInstanceState?.getBoolean("locationPromptVisible") ?: false
         finishRequest = intent.getStringExtra("confirmFinish")
         widgetRequest = intent.getStringExtra("widgetSport") ?: if(intent.getBooleanExtra("widgetCurrent",false))"current" else null
-        setContent { KinetraAppScreen(repository, finishRequest, { finishRequest = null }, ::prepareStart, ::sendAction, widgetRequest, { widgetRequest = null }) }
+        setContent { KinetraAppScreen(repository, finishRequest, { finishRequest = null }, ::prepareStart, ::sendAction,
+            widgetRequest, { widgetRequest = null },
+            showLocationPrompt = locationPromptVisible, dismissLocationPrompt = { locationPromptVisible = false },
+            openLocationSettings = ::openLocationSettings, requestPreviewPermission = ::requestPreviewPermission,
+            locationRefresh = locationRefresh) }
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 // There is currently no login. When auth is added, gate this point
                 // on successful login as well as repository readiness.
                 repository.state.first { it.ready }
                 requestInitialPermissionsOnce()
+                maybePromptLocation()
             }
         }
     }
+    override fun onResume() {
+        super.onResume()
+        locationRefresh++
+        maybePromptLocation()
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("locationPromptHandled", locationPromptHandled)
+        outState.putBoolean("locationPromptVisible", locationPromptVisible)
+        super.onSaveInstanceState(outState)
+    }
+    private fun maybePromptLocation() {
+        if (!repository.state.value.ready || initialRequestInFlight || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val manager = getSystemService(LocationManager::class.java)
+        val hasGps = manager.allProviders.contains(LocationManager.GPS_PROVIDER)
+        val enabled = LocationManagerCompat.isLocationEnabled(manager) && (!hasGps || runCatching { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false))
+        if (enabled) { locationPromptVisible = false; return }
+        if (!locationPromptHandled) { locationPromptHandled = true; locationPromptVisible = true }
+    }
+    private fun openLocationSettings() {
+        locationPromptVisible = false
+        runCatching { locationSettings.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            .onFailure { runCatching { locationSettings.launch(Intent(Settings.ACTION_SETTINGS)) } }
+    }
+    private fun requestPreviewPermission() {
+        if (initialRequestInFlight) { prepareStart(Sport.RUNNING) { locationRefresh++ }; return }
+        val asked = getSharedPreferences("installation", MODE_PRIVATE).getBoolean(INITIAL_PERMISSIONS_REQUESTED, false)
+        if (asked && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            runCatching { locationSettings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:$packageName"))) }
+        } else prepareStart(Sport.RUNNING) { locationRefresh++ }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -83,6 +135,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun prepareStart(sport: Sport, onGranted: () -> Unit) {
+        // Repeated taps on either Start control share the pending permission request.
+        if (grantedStart != null) return
         if (initialRequestInFlight) {
             // Do not launch a second Android permission dialog over the first batch.
             grantedStart = onGranted
@@ -93,7 +147,12 @@ class MainActivity : ComponentActivity() {
         } else {
             // Retain feature-time validation for revocation and one-time grants.
             grantedStart = onGranted
-            permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            try {
+                permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            } catch (_: RuntimeException) {
+                grantedStart = null
+                repository.submit { throw SecurityException() }
+            }
         }
     }
 

@@ -1,5 +1,7 @@
 package local.kinetra.app.sharing
 
+import local.kinetra.app.tr
+
 import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
@@ -71,7 +73,7 @@ internal object ShareExports {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if(files.size==1)intent.putExtra(Intent.EXTRA_STREAM,uris.first()) else intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris)
         intent.clipData=ClipData.newRawUri("Kinetra",uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
-        context.startActivity(Intent.createChooser(intent,"Chia sẻ từ Kinetra").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        context.startActivity(Intent.createChooser(intent,tr(R.string.ui_share_from_kinetra_816c4e)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
     /** Future account switching must invoke this before exposing the next owner's data. */
     suspend fun cancelAndClear(context: Context) = withContext(Dispatchers.IO) {
@@ -205,19 +207,19 @@ class ShareExportWorker(context: Context,parameters: WorkerParameters): Coroutin
             throw cancelled
         } catch(_: Exception) {
             withContext(Dispatchers.IO) { output?.deleteRecursively() }
-            Result.failure(workDataOf("message" to "Không xuất được. Kiểm tra quyền, tệp gốc và dung lượng; có thể chọn ít tệp hơn rồi thử lại."))
+            Result.failure(workDataOf("message" to tr(R.string.ui_export_failed_check_access_original_files_and_st_81e5fe)))
         }
     }
     private fun progress(value: Int) { setProgressAsync(workDataOf("percent" to value.coerceIn(0,100))) }
     private fun notification(job: String,complete: Boolean): Notification {
         val manager=applicationContext.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("exports","Xuất ảnh và video",NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel("exports",tr(R.string.ui_export_photos_and_videos_6ba978),NotificationManager.IMPORTANCE_LOW))
         val open=PendingIntent.getActivity(applicationContext,job.hashCode(),Intent(applicationContext,ExportActivity::class.java).putExtra("job",job),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(applicationContext,"exports").setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if(complete)"Đã xuất xong" else "Đang xuất ảnh/video")
-            .setContentText(if(complete)"Mở Kinetra để lưu hoặc chia sẻ." else "Bạn có thể tiếp tục dùng ứng dụng.")
+            .setContentTitle(if(complete)tr(R.string.ui_export_complete_c11b6f) else tr(R.string.ui_exporting_photos_videos_67ccf9))
+            .setContentText(if(complete)tr(R.string.ui_open_kinetra_to_save_or_share_cb2de8) else tr(R.string.ui_you_can_keep_using_the_app_ceb467))
             .setContentIntent(open).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setOngoing(!complete).setAutoCancel(complete)
-            .apply { if(!complete) { setProgress(0,0,true);addAction(0,"Hủy",WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)) } }.build()
+            .apply { if(!complete) { setProgress(0,0,true);addAction(0,tr(R.string.ui_cancel_34ca76),WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)) } }.build()
     }
     private fun foreground(job: String): ForegroundInfo {
         val type=if(Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else if(Build.VERSION.SDK_INT>=29)ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0

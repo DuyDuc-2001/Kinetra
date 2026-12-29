@@ -1,5 +1,8 @@
 package local.kinetra.app.ui
 
+import local.kinetra.app.tr
+import local.kinetra.app.tq
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -63,34 +66,34 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
                 (media.find { it.id == cover } ?: media.firstOrNull { it.kind == MediaKind.PHOTO } ?: media.firstOrNull())?.let { coverResult[activity.sessionId] = it }
             }
             activities = filtered; covers = coverResult; mediaBySession = mediaResult
-        }.onFailure { error = "Không mở được nhật ký. Quyền dùng thử có thể đã hết hoặc dữ liệu chưa đọc được." }
+        }.onFailure { error = tr(R.string.ui_could_not_open_the_diary_your_trial_may_have_exp_d4baf7) }
     }
     val byDay = activities.groupBy { activityDay(it) }
-    PageHeader("Lịch tập") {
-        if(mediaBySession.values.any { it.isNotEmpty() }) RoundAction(R.drawable.ic_share2,"Chia sẻ từ lịch",{
+    PageHeader(tr(R.string.ui_calendar_18dd0d)) {
+        if(mediaBySession.values.any { it.isNotEmpty() }) RoundAction(R.drawable.ic_share2,tr(R.string.ui_share_from_calendar_ef351c),{
             context.startActivity(android.content.Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","media").putExtra("day",selectedDate))
         },soft=true)
-        KLink("Hôm nay", { monthText = YearMonth.from(today).toString(); selectedDate = today.toString() })
-        RoundAction(if (simple) R.drawable.ic_camera else R.drawable.ic_grid2x2, "Đổi lịch ảnh/lịch đơn giản", { simple = !simple })
+        KLink(tr(R.string.ui_today_0048b6), { monthText = YearMonth.from(today).toString(); selectedDate = today.toString() })
+        RoundAction(if (simple) R.drawable.ic_camera else R.drawable.ic_grid2x2, tr(R.string.ui_switch_photo_simple_calendar_e86905), { simple = !simple })
     }
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(sport == null, { sportName = null }, label = { Text("Tất cả") })
+        FilterChip(sport == null, { sportName = null }, label = { Text(tr(R.string.ui_all_f7a578)) })
         Sport.entries.forEach { value -> FilterChip(sport == value, { sportName = value.name }, label = { Text(value.label()) }) }
     }
     if(activities.isNotEmpty()) {
         OutlinedButton(onClick={context.startActivity(android.content.Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","recap").putExtra("anchor",selectedDate).putExtra("week",false))},modifier=Modifier.fillMaxWidth()) {
-            Glyph(R.drawable.ic_images,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text("Tạo ảnh tổng kết tuần / tháng",style=MaterialTheme.typography.labelMedium)
+            Glyph(R.drawable.ic_images,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text(tr(R.string.ui_create_a_weekly_monthly_recap_f8123e),style=MaterialTheme.typography.labelMedium)
         }
         Spacer(Modifier.height(8.dp))
     }
     KCard {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 13.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 3.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tháng ${month.monthValue}, ${month.year}", Modifier.weight(1f).clickable { yearText = month.year.toString(); yearEditor = true }, style = MaterialTheme.typography.titleMedium)
-                RoundAction(R.drawable.ic_chevron_left, "Tháng trước", { changeMonth(month.minusMonths(1)) })
-                RoundAction(R.drawable.ic_chevron_right, "Tháng sau", { changeMonth(month.plusMonths(1)) })
+                Text(monthLabel(month), Modifier.weight(1f).clickable { yearText = month.year.toString(); yearEditor = true }, style = MaterialTheme.typography.titleMedium)
+                RoundAction(R.drawable.ic_chevron_left, tr(R.string.ui_previous_month_0cfd50), { changeMonth(month.minusMonths(1)) })
+                RoundAction(R.drawable.ic_chevron_right, tr(R.string.ui_next_month_9495e9), { changeMonth(month.plusMonths(1)) })
             }
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) { listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN").forEach {
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) { java.time.DayOfWeek.entries.map(::weekdayLabel).forEach {
                 Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
             } }
             calendarCells(month).chunked(7).forEach { week ->
@@ -127,10 +130,10 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
     val day = LocalDate.parse(selectedDate)
     val chosen = byDay[day].orEmpty().sortedBy { it.startedUtcMs }
     Row(Modifier.fillMaxWidth().padding(top = 17.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(day.format(DateTimeFormatter.ofPattern("EEEE, dd/MM", java.util.Locale.forLanguageTag("vi-VN"))), style = MaterialTheme.typography.titleMedium)
-        Text("${chosen.size} hoạt động", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(day.format(DateTimeFormatter.ofPattern("EEEE, dd/MM", AppLanguage.locale())), style = MaterialTheme.typography.titleMedium)
+        Text(tr(R.string.ui_activities_38548d, tq(R.plurals.activity_count, chosen.size, chosen.size)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (chosen.isEmpty()) KCard { Text("Chưa có hoạt động trong ngày này.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (chosen.isEmpty()) KCard { Text(tr(R.string.ui_no_activities_on_this_day_c02bed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     chosen.forEach { activity ->
         KCard {
             Column(Modifier.padding(15.dp)) {
@@ -150,18 +153,18 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
     }
     Spacer(Modifier.height(2.dp))
     KCard { Column(Modifier.padding(15.dp)) {
-        DataStats(listOf(activities.size.toString() to "Buổi trong tháng", formatDecimal(activities.sumOf { it.distanceM } / 1000) to "Km", activities.sumOf { it.estimatedKcal }.toInt().toString() to "Kcal ước tính"))
-        Text("Thời gian tập: ${if (activities.any { it.activeMs == null }) "—" else shortDuration(activities.sumOf { it.activeMs ?: 0L })}", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DataStats(listOf(activities.size.toString() to tr(R.string.ui_workouts_this_month_ab8496), formatDecimal(activities.sumOf { it.distanceM } / 1000) to "Km", activities.sumOf { it.estimatedKcal }.toInt().toString() to tr(R.string.ui_estimated_kcal_29c111)))
+        Text(tr(R.string.ui_workout_time_8ebb6c, if (activities.any { it.activeMs == null }) "—" else shortDuration(activities.sumOf { it.activeMs ?: 0L })), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } }
-    Text("Ảnh/video lưu riêng trên thiết bị. Gỡ ứng dụng sẽ xóa dữ liệu chưa xuất bản sao.", Modifier.padding(top = 12.dp),
+    Text(tr(R.string.ui_photos_videos_stay_private_on_this_device_uninst_f6c340), Modifier.padding(top = 12.dp),
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (yearEditor) AlertDialog(onDismissRequest = { yearEditor = false }, title = { Text("Chuyển đến năm") }, text = {
-        OutlinedTextField(yearText, { yearText = it.filter(Char::isDigit).take(4) }, label = { Text("Năm") }, singleLine = true)
-    }, confirmButton = { TextButton(onClick = { yearText.toIntOrNull()?.takeIf { it in 1900..9999 }?.let { changeMonth(YearMonth.of(it, month.monthValue)); yearEditor = false } }) { Text("Chuyển") } },
-        dismissButton = { TextButton(onClick = { yearEditor = false }) { Text("Hủy") } })
+    if (yearEditor) AlertDialog(onDismissRequest = { yearEditor = false }, title = { Text(tr(R.string.ui_go_to_year_018cd4)) }, text = {
+        OutlinedTextField(yearText, { yearText = it.filter(Char::isDigit).take(4) }, label = { Text(tr(R.string.ui_year_98926c)) }, singleLine = true)
+    }, confirmButton = { TextButton(onClick = { yearText.toIntOrNull()?.takeIf { it in 1900..9999 }?.let { changeMonth(YearMonth.of(it, month.monthValue)); yearEditor = false } }) { Text(tr(R.string.ui_go_97247a)) } },
+        dismissButton = { TextButton(onClick = { yearEditor = false }) { Text(tr(R.string.ui_cancel_34ca76)) } })
     selectedMedia?.let { item ->
         SessionMediaViewer(repository, item, { selectedMedia = null }, onCover = if (item.kind == MediaKind.PHOTO) ({ scope.launch {
-            runCatching { repository.setCover(item.sessionId, item.id) }.onSuccess { selectedMedia = null }.onFailure { error = "Không đặt được ảnh bìa." }
+            runCatching { repository.setCover(item.sessionId, item.id) }.onSuccess { selectedMedia = null }.onFailure { error = tr(R.string.ui_could_not_set_the_cover_photo_cf8f2a) }
         } }) else null, siblings = mediaBySession[item.sessionId].orEmpty(), onNavigate = { selectedMedia = it }, timezoneId = activities.find { it.sessionId == item.sessionId }?.timezoneId ?: java.time.ZoneId.systemDefault().id)
     }
 }

@@ -1,5 +1,8 @@
 package local.kinetra.app.ui
 
+import local.kinetra.app.tr
+import local.kinetra.app.tq
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -28,13 +31,14 @@ fun activityTime(s: ActivitySnapshot): ZonedDateTime = Instant.ofEpochMilli(s.st
 fun activityDate(s: ActivitySnapshot): String = activityTime(s).format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm"))
 fun shortDuration(ms: Long): String = formatDuration(ms).let { if (ms < 3_600_000) it.substring(3) else it }
 fun durationWords(ms: Long): String {
-    val minutes = ms / 60_000
-    return if (minutes >= 60) "${minutes/60} giờ ${minutes%60} phút" else "$minutes phút"
+    val minutes = (ms / 60_000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    return if (minutes >= 60) "${tq(R.plurals.duration_hours, minutes/60, minutes/60)} ${tq(R.plurals.duration_minutes, minutes%60, minutes%60)}"
+        else tq(R.plurals.duration_minutes, minutes, minutes)
 }
 internal fun summaryValues(s: ActivitySnapshot) = listOf(
-    "${formatDecimal(s.distanceM/1000)} km" to "Quãng đường",
-    (s.activeMs?.let(::shortDuration) ?: "—") to "Thời gian tập",
-    if (s.sport == Sport.CYCLING) (s.avgSpeedMps?.let { formatDecimal(it*3.6,1) } ?: "—") to "TB (km/h)"
+    "${formatDecimal(s.distanceM/1000)} km" to tr(R.string.ui_distance_e2d3b9),
+    (s.activeMs?.let(::shortDuration) ?: "—") to tr(R.string.ui_workout_time_9a9b51),
+    if (s.sport == Sport.CYCLING) (s.avgSpeedMps?.let { formatDecimal(it*3.6,1) } ?: "—") to tr(R.string.average_speed_label)
     else formatPace(s.paceSecPerKm) to "Pace /km",
 )
 
@@ -43,22 +47,23 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
     onProfile: () -> Unit, onTheme: () -> Unit, dark: Boolean, onNotifications: () -> Unit,
     onGoal: () -> Unit, onHistory: () -> Unit, onDate: (LocalDate) -> Unit,
     onSelect: (ActivitySnapshot) -> Unit, onStart: () -> Unit, onShare: () -> Unit,
-    displayName: String = "Bạn", avatarRevision: Long = 0L, greetingHour: Int = LocalTime.now().hour,
+    displayName: String = tr(R.string.ui_you_40ffd8), avatarRevision: Long = 0L, greetingHour: Int = LocalTime.now().hour,
 ) {
     val dates = (6L downTo 0L).map { today.minusDays(it) }
     val week = history.filter { activityDay(it) in dates }
     val km = week.sumOf { it.distanceM }/1000
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).clickable(onClick = onProfile), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProfileAvatar(42.dp, avatarRevision, "Ảnh đại diện")
-            Column {
-                Text(if (greetingHour < 12) "Chào buổi sáng," else if (greetingHour < 18) "Chào buổi chiều," else "Chào buổi tối,",
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProfileAvatar(42.dp, avatarRevision, tr(R.string.ui_profile_photo_5830f0), previewOnClick = true)
+            Column(Modifier.weight(1f).clickable(onClick = onProfile)) {
+                Text(if (greetingHour < 12) tr(R.string.ui_good_morning_59726c) else if (greetingHour < 18) tr(R.string.ui_good_afternoon_015369) else tr(R.string.ui_good_evening_aa1a1f),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(displayName, style = MaterialTheme.typography.titleMedium)
+                Text(displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        RoundAction(if (dark) R.drawable.ic_sun else R.drawable.ic_moon, "Đổi giao diện sáng tối", onTheme)
-        RoundAction(R.drawable.ic_bell, "Cài đặt thông báo", onNotifications)
+        RoundAction(if (dark) R.drawable.ic_sun else R.drawable.ic_moon, tr(R.string.ui_toggle_light_dark_theme_9db5a5), onTheme)
+        RoundAction(R.drawable.ic_bell, tr(R.string.ui_notification_settings_3d6d86), onNotifications)
     }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(
         Brush.linearGradient(listOf(Color(0xFF145FFA), Color(0xFF0756DA), Color(0xFF053A9E))))) {
@@ -67,17 +72,17 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 17.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Glyph(R.drawable.ic_trending_up, modifier = Modifier.size(16.dp), color = Color.White)
-                Text("7 ngày qua", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                Text(tr(R.string.ui_last_7_days_294086), color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(formatDecimal(km), color = Color.White, style = MaterialTheme.typography.displayMedium)
                 Text("km", Modifier.padding(bottom = 10.dp), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text("${week.size} buổi tập · ${durationWords(week.sumOf { it.movingMs })}", color = Color.White,
+            Text(tr(R.string.ui_workouts_2d2c2e, tq(R.plurals.workout_count, week.size, week.size), durationWords(week.sumOf { it.movingMs })), color = Color.White,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 13.dp))
             Column(Modifier.fillMaxWidth().clickable(onClick = onGoal)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(goalKm?.let { "Mục tiêu ${formatDecimal(it, if (it%1.0 == 0.0) 0 else 1)} km" } ?: "Đặt mục tiêu tuần",
+                    Text(goalKm?.let { tr(R.string.ui_goal_km_d11cd3, formatDecimal(it, if (it%1.0 == 0.0) 0 else 1)) } ?: tr(R.string.ui_set_weekly_goal_813e4b),
                         style = MaterialTheme.typography.labelMedium, color = Color.White)
                     Text(goalKm?.let { "${(km/it*100).toInt()}%" } ?: "+", style = MaterialTheme.typography.labelMedium, color = Color.White)
                 }
@@ -90,16 +95,15 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
     Spacer(Modifier.height(14.dp))
     KCard {
         Column(Modifier.padding(horizontal = 15.dp, vertical = 10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Nhịp tập luyện", style = MaterialTheme.typography.titleSmall)
-                KLink("${dates.first().dayOfMonth} – ${today.dayOfMonth} Th${today.monthValue}", onHistory, arrow = true)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                KLink("${dates.first().format(DateTimeFormatter.ofPattern("dd MMM", AppLanguage.locale()))} – ${today.format(DateTimeFormatter.ofPattern("dd MMM", AppLanguage.locale()))}", onHistory, arrow = true)
             }
             Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 dates.forEach { date ->
                     val done = history.any { activityDay(it) == date }
                     val isToday = date == today
                     Column(Modifier.weight(1f).clickable(onClick = { onDate(date) }).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (date.dayOfWeek == DayOfWeek.SUNDAY) "CN" else "T${date.dayOfWeek.value+1}",
+                        Text(weekdayLabel(date.dayOfWeek),
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(7.dp))
                         Box(Modifier.size(32.dp).background(when { isToday -> ActionBlue; done -> MaterialTheme.colorScheme.secondaryContainer; else -> MaterialTheme.colorScheme.background }, CircleShape), contentAlignment = Alignment.Center) {
@@ -113,14 +117,14 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Hoạt động gần đây", style = MaterialTheme.typography.titleMedium)
-        KLink("Xem tất cả", onHistory)
+        Text(tr(R.string.ui_recent_activities_2d55d1), style = MaterialTheme.typography.titleMedium)
+        KLink(tr(R.string.ui_see_all_7e0402), onHistory)
     }
     val recent = history.firstOrNull()
     if (recent != null) {
         KCard {
             Box(Modifier.fillMaxWidth().clickable { onSelect(recent) }) {
-                SavedRoutePreview(recent.sessionId, route, Modifier.fillMaxWidth().height(140.dp))
+                SavedRoutePreview(recent.sessionId, route, recent.sport, Modifier.fillMaxWidth().height(140.dp))
                 SportTag(recent.sport, Modifier.padding(11.dp))
             }
             Column(Modifier.padding(15.dp)) {
@@ -129,19 +133,19 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
                         Text(recent.sport.label(), style = MaterialTheme.typography.titleSmall)
                         Text(activityDate(recent), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    RoundAction(R.drawable.ic_share2, "Chia sẻ kết quả", onShare, soft = true)
+                    RoundAction(R.drawable.ic_share2, tr(R.string.ui_share_results_e46380), onShare, soft = true)
                 }
                 DataStats(summaryValues(recent))
             }
         }
     } else KCard {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Glyph(R.drawable.ic_footprints, modifier = Modifier.size(29.dp), color = MaterialTheme.colorScheme.primary)
+            Glyph(R.drawable.ic_sport_running, modifier = Modifier.size(29.dp), color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(10.dp))
-            Text("Hành trình đầu tiên đang chờ bạn", style = MaterialTheme.typography.titleSmall)
-            Text("Buổi tập đã lưu sẽ xuất hiện tại đây.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(R.string.ui_your_first_journey_awaits_847f0f), style = MaterialTheme.typography.titleSmall)
+            Text(tr(R.string.ui_saved_workouts_will_appear_here_bb39fb), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(13.dp))
-            PrimaryAction("Bắt đầu tập", R.drawable.ic_play, onStart, Modifier.fillMaxWidth())
+            PrimaryAction(tr(R.string.ui_start_workout_e4cc99), R.drawable.ic_play, onStart, Modifier.fillMaxWidth())
         }
     }
 }
@@ -157,14 +161,14 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
 
 @Composable internal fun HistoryScreen(history: List<ActivitySnapshot>, date: LocalDate?, back: () -> Unit, select: (ActivitySnapshot) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundAction(R.drawable.ic_arrow_left, "Quay lại", back)
-        Text("Lịch sử hoạt động", style = MaterialTheme.typography.titleMedium)
+        RoundAction(R.drawable.ic_arrow_left, tr(R.string.ui_back_8a09e0), back)
+        Text(tr(R.string.ui_activity_history_f3074f), style = MaterialTheme.typography.titleMedium)
     }
     val items = if (date != null) history.filter { activityDay(it) == date } else history
     date?.let { Text(it.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), Modifier.padding(bottom = 14.dp), style = MaterialTheme.typography.titleSmall) }
     KCard {
         Column(Modifier.padding(horizontal = 15.dp)) {
-            if (items.isEmpty()) Text("Chưa có hoạt động${if (date != null) " trong ngày này" else " đã lưu"}.",
+            if (items.isEmpty()) Text(tr(R.string.ui_no_activities_43e0b6, if (date != null) tr(R.string.ui_on_this_day_5b98ea) else tr(R.string.ui_saved_db9713)),
                 Modifier.padding(vertical = 25.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             items.forEachIndexed { index, item ->
                 SettingsRow(item.sport.icon(), "${item.sport.label()} · ${formatDecimal(item.distanceM/1000)} km", { select(item) },
@@ -176,27 +180,27 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
 
 @Composable internal fun DetailScreen(s: ActivitySnapshot, route: List<RoutePoint>, back: () -> Unit, share: () -> Unit, media: List<MediaItem> = emptyList(), onMedia: (MediaItem) -> Unit = {}, galleryContent: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundAction(R.drawable.ic_arrow_left, "Quay lại", back)
+        RoundAction(R.drawable.ic_arrow_left, tr(R.string.ui_back_8a09e0), back)
         Text("${s.sport.label()} · ${activityDay(s).dayOfMonth}/${activityDay(s).monthValue}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        RoundAction(R.drawable.ic_share2, "Chia sẻ kết quả", share)
+        RoundAction(R.drawable.ic_share2, tr(R.string.ui_share_results_e46380), share)
     }
     KCard {
-        SavedRoutePreview(s.sessionId, route, Modifier.fillMaxWidth().height(235.dp), media, onMedia)
+        SavedRoutePreview(s.sessionId, route, s.sport, Modifier.fillMaxWidth().height(235.dp), media, onMedia)
         DataStats(summaryValues(s), Modifier.padding(horizontal = 10.dp, vertical = 19.dp))
         galleryContent()
     }
     Spacer(Modifier.height(14.dp))
     KCard {
-        DataStats(listOf(s.estimatedKcal.toInt().toString() to "Kcal ước tính", shortDuration(s.elapsedMs) to "Tổng thời gian"), Modifier.padding(15.dp))
+        DataStats(listOf(s.estimatedKcal.toInt().toString() to tr(R.string.ui_estimated_kcal_29c111), shortDuration(s.elapsedMs) to tr(R.string.ui_total_time_b260c5)), Modifier.padding(15.dp))
         HorizontalDivider(Modifier.padding(horizontal = 15.dp), color = MaterialTheme.colorScheme.outline)
-        DataStats(listOf(shortDuration(s.movingMs) to "Di chuyển",
-            (s.activeMs?.let { shortDuration((s.elapsedMs-it).coerceAtLeast(0)) } ?: "—") to "Tạm dừng"), Modifier.padding(15.dp))
+        DataStats(listOf(shortDuration(s.movingMs) to tr(R.string.ui_moving_df434a),
+            (s.activeMs?.let { shortDuration((s.elapsedMs-it).coerceAtLeast(0)) } ?: "—") to tr(R.string.ui_pause_b8d3bf)), Modifier.padding(15.dp))
     }
     Spacer(Modifier.height(14.dp))
     KCard {
         Column(Modifier.padding(15.dp)) {
-            Text("Từng kilomet", style = MaterialTheme.typography.titleMedium)
-            if (s.splits.isEmpty()) Text("Chưa hoàn thành 1 km.", Modifier.padding(vertical = 17.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(R.string.ui_per_kilometre_6c7c67), style = MaterialTheme.typography.titleMedium)
+            if (s.splits.isEmpty()) Text(tr(R.string.ui_you_have_not_completed_1_km_yet_3450a3), Modifier.padding(vertical = 17.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val max = s.splits.maxOfOrNull { it.movingMs }?.coerceAtLeast(1) ?: 1
             s.splits.forEachIndexed { index, split ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -210,5 +214,5 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
             }
         }
     }
-    Text("Đã lưu trên thiết bị · ${activityDate(s)}", Modifier.padding(top = 13.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(tr(R.string.ui_saved_on_device_ae38e1, activityDate(s)), Modifier.padding(top = 13.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

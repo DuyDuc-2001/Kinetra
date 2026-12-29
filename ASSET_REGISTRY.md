@@ -9,6 +9,7 @@
 | Kinetra_Wordmark.svg | Người dùng cung cấp | Chuyển đường vector và ellipse, giữ tỷ lệ; không thay bằng font | Chưa xác minh nhãn hiệu/quyền thương mại |
 | Be Vietnam Pro 400/500/600/700/800 | TTF nhúng nguyên gốc trong Kinetra_UI.html, có copyright và OFL 1.1 đầy đủ | Typography Compose; giữ nguyên byte font, không sửa tên font | Đóng gói cùng notice trong res/raw/ui_licenses.txt |
 | Lucide v0.468.0, 42 icon | Bundle nhúng trong Kinetra_UI.html, có ISC notice đầy đủ | Chuyển hình học sang VectorDrawable, stroke 1.9 theo CSS | Đóng gói cùng notice trong res/raw/ui_licenses.txt |
+| Runner, walker, and cyclist icons.png | Người dùng cung cấp và chỉ định đường dẫn 29/12/2026 | PNG RGBA giữ nguyên byte trong drawable-nodpi; chọn 3 panel lúc vẽ, không đổi hình/màu; xem docs/PROFILE_AND_SPORT_ICONS.md | Tài nguyên người dùng, chưa build/nghiệm thu ở cỡ nhỏ |
 | Font hệ thống Android | Android | Fallback cho glyph ngoài Be Vietnam Pro | Không phân phối font hệ thống |
 | tests/fixtures/running.json | Tạo bằng công thức, tuyến giả lập 360 m | Replay và test host | Ngoài source set release |
 | MapLibre Native 13.8.1 | Maven Central, POM BSD-2-Clause | Renderer bản đồ native, mã mới chờ build | Chưa resolve/kiểm thử native SDK mới |

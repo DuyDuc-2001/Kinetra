@@ -20,7 +20,7 @@
 | JNA | 5.17.0 | LGPL-2.1-or-later OR Apache-2.0 — cần xác nhận lựa chọn Apache và notice |
 | Gradle wrapper | 8.13 | Apache-2.0 |
 | MapLibre Native Android | 13.8.1, dependency mới chưa resolve/build | BSD-2-Clause theo POM; còn cần thu thập notice/dependency native đầy đủ |
-| OpenFreeMap / OpenMapTiles / OSM | Style online Positron/Dark | Nguồn và attribution hiển thị trên bản đồ; chưa đóng gói vùng offline |
+| OpenFreeMap / OpenMapTiles / OSM | Style Positron/Dark online + vùng nhỏ offline qua MapLibre | Nguồn/liên kết qua control ⓘ chung của app (Live, ảnh tuyến, offline); offline theo Terms đọc 29/12/2026 (3.000 tile/50 MB mỗi lượt); xem docs/OFFLINE_MAPS.md |
 | Be Vietnam Pro 400–800 | 1.002, byte font trong prototype | SIL OFL-1.1, copyright 2021 The Be Vietnam Pro Project Authors |
 | Lucide | 0.468.0, 42 vector icon | ISC, copyright Lucide Contributors và phần Feather/Cole Bemis như notice gốc |
 | Robolectric / Roborazzi | 4.14.1 / 1.39.0 | MIT / Apache-2.0, chỉ phụ thuộc kiểm thử JVM |
