@@ -1,49 +1,54 @@
 # Kinetra
 
-**Build theo yêu cầu người dùng:** bản debug mới đã build với MapLibre/Pause/GPS đứng yên; 19 test Rust và 6 test JVM đạt. Xem [báo cáo build](docs/BUILD_REPORT.md) và [các phần còn chờ nghiệm thu](docs/PENDING_CHANGES.md). Các lần build tiếp theo vẫn cần người dùng yêu cầu; CI không tự build khi push.
+**Chạy bộ · Đi bộ · Đạp xe**
 
-Ứng dụng Android native Kotlin/Compose, lõi Rust dùng chung qua UniFFI. Đặc tả: [Kinetra_Plan.md](Kinetra_Plan.md) v1.3. Tham chiếu thiết kế: [Kinetra_UI.html](Kinetra_UI.html), [Kinetra_Brand.html](Kinetra_Brand.html). Tài liệu gốc được giữ nguyên.
+Kinetra là nhật ký vận động cá nhân, giúp bạn ghi lại hành trình, theo dõi kết quả và lưu giữ những khoảnh khắc trong mỗi buổi tập. Chọn môn, bắt đầu di chuyển và xem lại câu chuyện của mình qua tuyến đường, chỉ số, ảnh và video.
 
-Luồng hiện tại: chọn chạy/đi bộ/đạp xe → cấp vị trí chính xác → đếm ngược → ghi GPS nền → Pause/Resume → xác nhận lưu/bỏ → xem tuyến, chỉ số, split và lịch sử từ SQLite. Khi mở lại sau khi tiến trình mất, đề nghị tiếp tục hoặc kết thúc, không cộng khoảng gián đoạn.
+> **Đang phát triển trên Android.** iOS, thiết bị đeo và đồng bộ đa thiết bị nằm trong lộ trình; dự án chưa có bản phát hành thương mại.
 
-## Build và test
+## Một hành trình, nhiều cách nhìn lại
 
-Yêu cầu: Linux, JDK 17, Android SDK 36, NDK r27c (`27.2.12479018`), Rust 1.88.0; Gradle 8.13 dùng wrapper. NDK và Rust cần target ARM64/x86_64. `scripts/env.sh` nhận công cụ trong `.tools/` nếu có, hoặc công cụ/environment hệ thống.
+- **Ghi buổi tập bằng GPS** — theo dõi quãng đường, thời gian, tốc độ/pace và kết quả từng kilomet. Bạn chủ động tạm dừng, tiếp tục và kết thúc buổi tập.
+- **Tiếp tục khi không có mạng** — GPS và lưu nhật ký hoạt động độc lập với việc tải bản đồ. Có thể tải vùng bản đồ để dùng ngoại tuyến.
+- **Nhật ký bằng ảnh và video** — lưu khoảnh khắc trong buổi tập, chọn ảnh bìa và xem lại theo ngày trên Calendar.
+- **Nhìn lại tiến bộ** — tổng hợp 7 ngày, thống kê theo môn, mục tiêu quãng đường tuần và widget màn hình chính.
+- **Chia sẻ theo cách của bạn** — Story Editor, ảnh tổng kết tuần/tháng và chia sẻ kết quả cùng những tệp bạn chọn.
+- **Dễ dùng mỗi ngày** — tiếng Việt/tiếng Anh, giao diện sáng/tối và thông báo giọng nói theo kilomet.
 
-```bash
-source scripts/env.sh
-rustup target add aarch64-linux-android x86_64-linux-android
-cargo test --manifest-path core/Cargo.toml --workspace --locked
-cargo fmt --manifest-path core/Cargo.toml --all --check
-cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets --locked -- -D warnings
-cargo run --manifest-path core/Cargo.toml --example replay -- tests/fixtures/running.json
-android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
-android/gradlew -p android :app:assembleRelease :app:assembleDebugAndroidTest
-```
+## Giao diện
 
-Gradle tự gọi `scripts/build-native.sh release`: build Rust host, sinh Kotlin, build hai ABI Android rồi đóng gói. Mã sinh và `.so` không cần commit. JVM unit test gọi cùng Kotlin binding vào thư viện Rust host, kiểm tra ghi/mở lại SQLite. Bài instrumented nằm ở `src/androidTest`, chạy bằng `:app:connectedDebugAndroidTest` khi đã có thiết bị.
+<p align="center">
+  <img src="docs/ui-review/home-light-360.png" width="235" alt="Minh họa Home Kinetra với tổng quãng đường tuần và buổi tập gần đây" />
+  &nbsp;
+  <img src="docs/ui-review/live-dark-360.png" width="235" alt="Minh họa màn ghi buổi tập Kinetra ở giao diện tối" />
+  &nbsp;
+  <img src="docs/ui-review/summary-light-360.png" width="235" alt="Minh họa tổng kết buổi tập Kinetra với tuyến đường và kết quả từng kilomet" />
+</p>
 
-APK debug: `android/app/build/outputs/apk/debug/app-debug.apk`. Release hiện **chưa ký**. ID `local.kinetra.dev` chỉ dùng phát triển. Không có thanh toán thật hoặc dữ liệu mẫu trong APK release.
+*Ảnh minh họa giao diện trong quá trình phát triển, sử dụng dữ liệu mẫu; chưa phản ánh toàn bộ cập nhật mới nhất.*
 
-Nếu mạng yêu cầu proxy, truyền cấu hình JVM qua `JAVA_OPTS` cho wrapper và `-Dhttps.proxyHost/-Dhttps.proxyPort` cho Gradle. Dùng truststore CA của môi trường; không tắt xác thực TLS. Không commit proxy credentials hoặc đường dẫn riêng của máy.
+## Tập luyện và lưu giữ
 
-## Cấu trúc
+1. **Chọn môn và bắt đầu** — kiểm tra vị trí, chọn chạy bộ, đi bộ hoặc đạp xe.
+2. **Ghi lại buổi tập** — theo dõi chỉ số, chụp ảnh/quay video và điều khiển buổi tập theo nhu cầu.
+3. **Xem lại và chia sẻ** — mở lịch sử hoặc Calendar, xem tuyến đường và tạo nội dung tổng kết.
 
-- `core/kinetra-core`: máy trạng thái, GPS, metrics, split, SQLite checkpoint và API UniFFI.
-- `core/bindgen`: công cụ sinh binding Kotlin.
-- `android/app/src/main`: Compose UI, foreground service location, notification, nguồn GPS Android.
-- `tests/fixtures`: dữ liệu replay giả lập, ngoài Android release.
-- `scripts`: môi trường và build native.
-- `.github/workflows/ci.yml`: test Rust, build/lint Android và review dependency; chưa chạy trên GitHub.
-- `docs`: trạng thái mốc, kiểm thử và danh mục phụ thuộc.
+Nhật ký hiện được lưu trên thiết bị. Bạn chọn nội dung muốn chia sẻ; đăng nhập chưa đồng nghĩa với đồng bộ lịch sử lên cloud. Calories được hiển thị dưới dạng ước tính.
 
-Chi tiết hoàn thành/chưa hoàn thành: [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md). Giấy phép và tài nguyên: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [ASSET_REGISTRY.md](ASSET_REGISTRY.md). Chưa đủ điều kiện phát hành thương mại.
+## Hướng phát triển
 
-UI hiện dùng font/icon có giấy phép được trích từ prototype bằng `python3 scripts/import-ui-assets.py` (cần Node.js). Xem [ảnh đối chiếu Compose với thiết kế](docs/UI_ALIGNMENT.md). Chụp lại 14 ảnh kiểm tra bằng `android/gradlew -p android :app:testDebugUnitTest -PrecordUi=true --tests '*UiReviewTest'`. Bài chụp dùng dữ liệu riêng trong `src/debug`, không ghi vào lịch sử cá nhân và không có trong release.
+Kinetra dùng giao diện Android native và lõi xử lý Rust, hướng đến cùng một mô hình dữ liệu và trải nghiệm nhất quán trên điện thoại, iOS và thiết bị đeo.
 
+Các mốc tiếp theo tập trung vào:
 
-Camera và Calendar ảnh: đã có mã M3 theo HTML, **chưa build/test cho thay đổi mới**. Xem [báo cáo M3](docs/M3_CAMERA_CALENDAR.md) để biết phạm vi, trial cục bộ và kiểm tra còn chờ. APK debug ngày 28/12 trước đó chưa chứa M3.
+- Hợp đồng dữ liệu dùng chung và đồng bộ khi có kết nối trở lại.
+- Hoàn thiện tài khoản Google/Facebook, Premium và Family, kèm kiểm thử dịch vụ thật.
+- Kết nối wearable và phát triển ứng dụng iOS trên nền tảng chung.
+- Kiểm thử thực địa, hiệu năng và quyền riêng tư trước khi phát hành.
 
-Story Editor, chia sẻ, widget và recap: đã nối mã M5b/M5c theo prototype, **chưa compile/test/build APK**. Phạm vi và kiểm tra còn chờ: [báo cáo chia sẻ/widget/recap](docs/SHARING_WIDGET_RECAP.md).
+## Tài liệu dự án
 
-Trạng thái sau lần build chung: APK M3/M5 đã build debug thành công, signature/zipalign đạt; không chạy test/lint hoặc cài máy. Sửa popup quyền lần mở đầu được thêm sau đó và chưa build lại. Xem [báo cáo build cập nhật](docs/BUILD_REPORT.md).
+- [Hướng dẫn phát triển](docs/DEVELOPMENT.md) — môi trường, cấu trúc, kiểm thử và build.
+- [Kế hoạch thực thi](KINETRA_EXECUTION_PLAN.md) — công việc, thứ tự ưu tiên và điều kiện nghiệm thu.
+- [Đặc tả sản phẩm](Kinetra_Plan.md) · [Mẫu giao diện](Kinetra_UI.html) · [Nhận diện](Kinetra_Brand.html).
+- [Thông tin thư viện](THIRD_PARTY_NOTICES.md) · [Danh mục tài nguyên](ASSET_REGISTRY.md).

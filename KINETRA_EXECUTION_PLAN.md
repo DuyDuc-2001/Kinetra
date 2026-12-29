@@ -232,6 +232,14 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Xong khi: Android gates T01/T10–T15/T18/T19 đạt theo phạm vi V1, không còn lỗi mất dữ liệu/lộ account/P0/P1; chủ app duyệt release rõ ràng. Nếu sync được quảng bá thì T03/T04/T06/T07/T09 và client được quảng bá T16/T17 phải đạt, không chỉ CODE_READY.
 - Artifact/build/publish: chỉ theo yêu cầu user. Ghi hash, app ID, version, signing fingerprint, commit, môi trường và báo cáo. Không tự upload hoặc thu phí thật.
 
+### T21 — README giới thiệu sản phẩm và tài liệu phát triển
+
+**P1 · DONE · yêu cầu bổ sung của user ngày 29/12/2026; chỉ thay tài liệu.**
+
+- Cách làm: viết README tập trung giới thiệu Kinetra, trải nghiệm/tính năng và ảnh minh họa có ghi rõ dữ liệu mẫu; chuyển hướng dẫn kỹ thuật sang `docs/DEVELOPMENT.md`, lưu nội dung README cũ ở `docs/archive/README_DEVELOPMENT_2026-12-29.md` và sửa đường dẫn tương đối.
+- Xong khi: trang chính không còn log build/test hoặc ghi chú review; phân biệt Android đang phát triển với roadmap iOS/wearable/sync; tài liệu kỹ thuật và nội dung cũ vẫn tìm được, các liên kết/ảnh nội bộ tồn tại. Không thay source, tài nguyên gốc hoặc chạy build.
+- Bằng chứng: kiểm tra Markdown/local paths và `git diff --check`; không chạy test app vì chỉ sửa tài liệu. Chưa commit/push trong lượt biên tập này do user chưa yêu cầu push. Task kế tiếp về kỹ thuật vẫn là T02/rá soát T01.
+
 ## 6. Mẫu ghi tiến độ/bằng chứng cho từng lượt
 
 Mỗi task đang làm cần một bản ghi ngắn theo mẫu này, thêm vào mục 8 hoặc dẫn tới report cụ thể:
@@ -271,3 +279,4 @@ Chỉ hỏi user thông tin thực sự chặn bước kế tiếp; không yêu 
 | Ngày | Task / thay đổi | Bằng chứng / bước tiếp |
 |---|---|---|
 | 29/12/2026 | Lập v1 sau review kiến trúc, baseline `d1bce68`. Ghi rõ core reuse khác data sync; ưu tiên hợp đồng và identity trước cloud/wear/iOS. | Chỉ thay tài liệu/chỉ dẫn, không build/deploy. Lượt tiếp theo: T02 và phần rà source T01; các build/service vẫn chờ điều kiện nêu trên. |
+| 29/12/2026 | T21 DONE: README thành trang giới thiệu sản phẩm; tài liệu kỹ thuật chuyển sang DEVELOPMENT, có bản lưu lịch sử. Đây là đổi phạm vi theo yêu cầu user, không thay thứ tự core/sync. | Kiểm tra link/ảnh nội bộ và diff; không build/deploy. Chưa commit/push. Tiếp theo T02 và phần rà T01. |
