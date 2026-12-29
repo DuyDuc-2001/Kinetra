@@ -27,7 +27,9 @@ test('account mapping is mandatory, including restore', () => {
 });
 test('unknown product and wrong line item are rejected', () => {
   assert.throws(() => verifiedPurchase({}, 'invented', uid, now), /UNKNOWN_PRODUCT/);
-  assert.throws(() => verifiedPurchase(subscription('SUBSCRIPTION_STATE_ACTIVE'), 'kinetra_family_yearly', uid, now), /WRONG_PRODUCT/);
+  assert.equal(verifiedPurchase(subscription('SUBSCRIPTION_STATE_ACTIVE'), 'kinetra_family_yearly', uid, now).family, false);
+  const unknown = subscription('SUBSCRIPTION_STATE_ACTIVE'); unknown.lineItems[0].productId = 'unknown';
+  assert.throws(() => verifiedPurchase(unknown, 'kinetra_family_yearly', uid, now), /WRONG_PRODUCT/);
 });
 test('malformed subscription expiry is rejected', () => {
   const data = subscription('SUBSCRIPTION_STATE_ACTIVE'); data.lineItems[0].expiryTime = 'invalid';
@@ -61,4 +63,14 @@ test('lease never exceeds store expiry; lifetime wins over expiring personal pla
   assert.equal(entitlement([short], now).leaseUntil, now + 60000);
   assert.equal(entitlement([short, { ...short, expiresAt: null }], now).expiresAt, null);
   assert.equal(entitlement([], now).leaseUntil, 0);
+});
+test('deferred plan changes keep old entitlement, then follow the renewed product', () => {
+  const data = subscription('SUBSCRIPTION_STATE_ACTIVE');
+  data.lineItems[0].deferredItemReplacement = { productId: 'kinetra_family_yearly' };
+  data.lineItems.push({ productId: 'kinetra_family_yearly' });
+  const before = verifiedPurchase(data, 'kinetra_yearly', uid, now);
+  assert.equal(before.family, false); assert.equal(before.deferredProductId, 'kinetra_family_yearly');
+  data.lineItems = [{ productId: 'kinetra_family_yearly', expiryTime: new Date(now + 86400000).toISOString() }];
+  const after = verifiedPurchase(data, 'kinetra_yearly', uid, now);
+  assert.equal(after.family, true); assert.equal(after.productId, 'kinetra_family_yearly');
 });

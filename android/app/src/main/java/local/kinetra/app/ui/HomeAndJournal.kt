@@ -47,11 +47,11 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
     onProfile: () -> Unit, onTheme: () -> Unit, dark: Boolean, onNotifications: () -> Unit,
     onGoal: () -> Unit, onHistory: () -> Unit, onDate: (LocalDate) -> Unit,
     onSelect: (ActivitySnapshot) -> Unit, onStart: () -> Unit, onShare: () -> Unit,
-    displayName: String = tr(R.string.ui_you_40ffd8), avatarRevision: Long = 0L, greetingHour: Int = LocalTime.now().hour,
+    displayName: String = tr(R.string.ui_you_40ffd8), avatarRevision: Long = 0L, greetingHour: Int = LocalTime.now().hour, summary: DashboardSummary? = null,
 ) {
     val dates = (6L downTo 0L).map { today.minusDays(it) }
-    val week = history.filter { activityDay(it) in dates }
-    val km = week.sumOf { it.distanceM }/1000
+    val week = summary?.totals
+    val km = week?.distanceM?.div(1000)
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ProfileAvatar(42.dp, avatarRevision, tr(R.string.ui_profile_photo_5830f0), previewOnClick = true)
@@ -75,19 +75,19 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
                 Text(tr(R.string.ui_last_7_days_294086), color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(formatDecimal(km), color = Color.White, style = MaterialTheme.typography.displayMedium)
+                Text(km?.let { formatDecimal(it) } ?: "—", color = Color.White, style = MaterialTheme.typography.displayMedium)
                 Text("km", Modifier.padding(bottom = 10.dp), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text(tr(R.string.ui_workouts_2d2c2e, tq(R.plurals.workout_count, week.size, week.size), durationWords(week.sumOf { it.movingMs })), color = Color.White,
+            Text(week?.let { tr(R.string.ui_workouts_2d2c2e, tq(R.plurals.workout_count, it.workoutCount, it.workoutCount), durationWords(it.movingMs)) } ?: "—", color = Color.White,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 13.dp))
             Column(Modifier.fillMaxWidth().clickable(onClick = onGoal)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(goalKm?.let { tr(R.string.ui_goal_km_d11cd3, formatDecimal(it, if (it%1.0 == 0.0) 0 else 1)) } ?: tr(R.string.ui_set_weekly_goal_813e4b),
                         style = MaterialTheme.typography.labelMedium, color = Color.White)
-                    Text(goalKm?.let { "${(km/it*100).toInt()}%" } ?: "+", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    Text(goalKm?.let { goal -> km?.let { "${(it/goal*100).toInt()}%" } ?: "—" } ?: "+", style = MaterialTheme.typography.labelMedium, color = Color.White)
                 }
                 Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = .32f))) {
-                    Box(Modifier.fillMaxWidth((goalKm?.let { km/it } ?: 0.0).toFloat().coerceIn(0f,1f)).fillMaxHeight().background(Color.White, CircleShape))
+                    Box(Modifier.fillMaxWidth((goalKm?.let { goal -> km?.div(goal) } ?: 0.0).toFloat().coerceIn(0f,1f)).fillMaxHeight().background(Color.White, CircleShape))
                 }
             }
         }
@@ -100,7 +100,7 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
             }
             Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 dates.forEach { date ->
-                    val done = history.any { activityDay(it) == date }
+                    val done = summary?.days?.firstOrNull { it.day == date.toString() }?.totals?.workoutCount?.let { it > 0 } == true
                     val isToday = date == today
                     Column(Modifier.weight(1f).clickable(onClick = { onDate(date) }).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(weekdayLabel(date.dayOfWeek),

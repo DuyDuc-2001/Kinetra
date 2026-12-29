@@ -11,6 +11,8 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), CoreError> {
         session_id TEXT PRIMARY KEY REFERENCES activities(id), allowed INTEGER NOT NULL);
         INSERT OR IGNORE INTO journal_grants SELECT a.id, a.started_utc_ms < j.started_ms + 259200000
         FROM activities a JOIN journal_access j ON a.user_id=j.user_id;
+        CREATE TABLE IF NOT EXISTS verified_trial (
+        user_id TEXT PRIMARY KEY, started_ms INTEGER NOT NULL, expires_ms INTEGER NOT NULL, verified_at_ms INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS verified_membership (
         user_id TEXT PRIMARY KEY, lease_until_ms INTEGER NOT NULL, last_seen_ms INTEGER NOT NULL, verified_at_ms INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS media (
@@ -52,6 +54,16 @@ fn access(db: &Connection, user: &str, utc: i64) -> Result<JournalAccess, CoreEr
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
+    let server_trial: Option<(i64, i64, i64)> = db
+        .query_row(
+            "SELECT started_ms,expires_ms,verified_at_ms FROM verified_trial WHERE user_id=?1",
+            [user],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    let times = server_trial
+        .map(|(started, _, seen)| (started, seen.max(times.map(|(_, s)| s).unwrap_or(0))))
+        .or(times);
     let membership: Option<(i64, i64)> = db
         .query_row(
             "SELECT lease_until_ms,last_seen_ms FROM verified_membership WHERE user_id=?1",
@@ -86,7 +98,9 @@ fn access(db: &Connection, user: &str, utc: i64) -> Result<JournalAccess, CoreEr
         [user],
         |r| r.get(0),
     )?;
-    let expires = started.saturating_add(TRIAL_MS);
+    let expires = server_trial
+        .map(|(_, expires, _)| expires)
+        .unwrap_or_else(|| started.saturating_add(TRIAL_MS));
     Ok(JournalAccess {
         trial_started_utc_ms: Some(started),
         trial_expires_utc_ms: Some(expires),
@@ -119,6 +133,34 @@ impl ActivityCore {
         }
         Ok(())
     }
+    pub(crate) fn media_in_session(
+        &self,
+        db: &Connection,
+        session: &str,
+    ) -> Result<Vec<MediaItem>, CoreError> {
+        let mut statement = db.prepare("SELECT m.id,m.session_id,m.kind,m.captured_ms,m.distance_m,m.latitude,m.longitude,m.duration_ms
+            FROM media m JOIN activities a ON m.session_id=a.id
+            WHERE m.session_id=?1 AND a.user_id=?2 AND m.ready=1 AND (a.saved=1 OR a.active=1)
+            ORDER BY m.captured_ms,m.id")?;
+        let rows = statement.query_map(params![session, self.user_id], |r| {
+            Ok(MediaItem {
+                id: r.get(0)?,
+                session_id: r.get(1)?,
+                kind: if r.get::<_, String>(2)? == "Photo" {
+                    MediaKind::Photo
+                } else {
+                    MediaKind::Video
+                },
+                captured_utc_ms: r.get(3)?,
+                distance_m: r.get(4)?,
+                latitude: r.get(5)?,
+                longitude: r.get(6)?,
+                duration_ms: r.get(7)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
     pub(crate) fn media_item(&self, db: &Connection, id: &str) -> Result<MediaItem, CoreError> {
         db.query_row("SELECT m.id,m.session_id,m.kind,m.captured_ms,m.distance_m,m.latitude,m.longitude,m.duration_ms
             FROM media m JOIN activities a ON a.id=m.session_id WHERE m.id=?1 AND a.user_id=?2 AND m.ready=1 AND (a.saved=1 OR a.active=1)",
@@ -161,6 +203,30 @@ impl ActivityCore {
                 [&self.user_id],
             )?;
         }
+        Ok(())
+    }
+
+    pub fn apply_verified_trial(
+        &self,
+        started_ms: i64,
+        expires_ms: i64,
+        server_now_ms: i64,
+    ) -> Result<(), CoreError> {
+        if started_ms < 0
+            || started_ms > server_now_ms
+            || expires_ms != started_ms.saturating_add(TRIAL_MS)
+        {
+            return Err(CoreError::InvalidInput);
+        }
+        let db = self.lock()?;
+        db.execute(
+            "INSERT OR IGNORE INTO journal_access VALUES(?1,?2,?3)",
+            params![self.user_id, started_ms, server_now_ms],
+        )?;
+        db.execute("INSERT INTO verified_trial VALUES(?1,?2,?3,?4)
+            ON CONFLICT(user_id) DO UPDATE SET started_ms=MIN(verified_trial.started_ms,excluded.started_ms),
+            expires_ms=MIN(verified_trial.expires_ms,excluded.expires_ms),verified_at_ms=excluded.verified_at_ms
+            WHERE excluded.verified_at_ms>=verified_trial.verified_at_ms",params![self.user_id,started_ms,expires_ms,server_now_ms])?;
         Ok(())
     }
 
@@ -296,13 +362,7 @@ impl ActivityCore {
         if state.snapshot.phase == Phase::Discarded {
             return Err(CoreError::NotFound);
         }
-        let mut statement = db.prepare(
-            "SELECT id FROM media WHERE session_id=?1 AND ready=1 ORDER BY captured_ms,id",
-        )?;
-        let ids = statement
-            .query_map([session_id], |r| r.get::<_, String>(0))?
-            .collect::<Result<Vec<_>, _>>()?;
-        ids.iter().map(|id| self.media_item(&db, id)).collect()
+        self.media_in_session(&db, &session_id)
     }
 
     pub fn authorized_media(&self, media_id: String, utc_ms: i64) -> Result<MediaItem, CoreError> {

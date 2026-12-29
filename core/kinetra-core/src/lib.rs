@@ -1,7 +1,9 @@
+mod analytics;
 mod engine;
 mod journal;
 mod models;
 mod sharing;
+pub use analytics::summarize_dashboard;
 pub use models::*;
 
 use engine::State;

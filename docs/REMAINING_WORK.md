@@ -1,43 +1,30 @@
-# Công việc còn lại — 29/12/2026
+# Công việc còn lại — cập nhật 29/12/2026
 
-Theo yêu cầu mới nhất: tạm hoãn cấu hình Firebase, Meta và Play Console. Commit/push source hiện tại; không build APK, deploy backend hoặc bật thanh toán.
+Các phần source cục bộ trong danh sách user đã được triển khai và ghi tại [COMMERCE_REVIEW.md](COMMERCE_REVIEW.md). Chưa build APK/deploy. Các đợt Rust analytics trước đó được giữ nguyên.
 
-## 1. Xác minh bản source hiện tại
+## Cần xác minh khi user yêu cầu build
 
-- Android/Rust mới được kiểm tra tĩnh, chưa biên dịch phần commerce và các sửa đổi sau APK 11:01. Chờ người dùng yêu cầu build chung.
-- Chạy các test Android/Rust đã bổ sung khi đến đợt xác minh; 17 test chính sách backend đã pass trên Node 24, cần chạy lại CI với Node 22 theo runtime triển khai.
-- Test trên điện thoại: xem ảnh không bị cắt đáy; chuyển ngôn ngữ không chớp; xem avatar; công tắc giọng nói; một nút Start; GPS ở màn chuẩn bị; attribution ⓘ và bản đồ theo theme.
-- Test thực địa GPS khi đứng yên/chạy/đi bộ/đạp xe, tắt màn hình, khôi phục sau tiến trình bị dừng, mất tín hiệu rồi có lại. Chỉ user được Pause; GPS/mạng yếu không tự Pause.
-- Test tải offline: tải dở, Wi-Fi/mạng yếu, thiếu bộ nhớ, khởi động lại, chế độ máy bay và cả hai theme.
-- Test đầy đủ camera/video, Calendar, Story Editor, chia sẻ, recap và widget.
+- Compile Android/sinh binding/native ABI, chạy Kotlin/Robolectric/Compose tests (gồm 5 routing test mới), test process restart, migration guest/legacy và cách ly namespace với MapLibre/WorkManager/FileProvider thực.
+- Test Google/Facebook sign-in/link/re-auth/cancel, đổi account khi app đang nền/đổi cấu hình, xóa account khi mất kết nối/response bị mất.
+- Play license-test: mua đủ năm gói, pending/restore, ack retry, upgrade/downgrade/deferred renewal, Lifetime stopping renewals, grace/on-hold/refund/revoke.
+- Thiết bị: các sửa UI, GPS thực địa/tắt màn hình/process death, pin/PSS; tải offline và phục hồi; camera/video/Calendar/Story/Share/Recap/widget.
 
-## 2. Kết nối dịch vụ thật — tạm hoãn
+## Cấu hình thật — vẫn để sau theo yêu cầu
 
-- Chốt application ID production và khóa ký/Play App Signing.
-- Firebase: project, Google/Facebook Authentication, OAuth client, fingerprints, Firestore, App Check và quyền runtime.
-- Meta: app, cấu hình Facebook Login, key hashes, redirect URI, yêu cầu review/live-mode.
-- Play Console: tài khoản phát hành/thanh toán, thông tin thuế/ngân hàng, năm sản phẩm và base plans/giá/quốc gia.
-- Backend: PLAY_PACKAGE_NAME, quyền Android Publisher, RTDN, cấu hình chi phí rồi deploy có chủ đích. Chưa có dịch vụ được triển khai.
-- Hướng dẫn chi tiết: [COMMERCE_SETUP.md](COMMERCE_SETUP.md).
+- Chốt application ID và signing; Firebase project/provider/App Check/Functions/Firestore; Meta app/review; Play merchant/products/prices/regions/testers.
+- Quyền Android Publisher, PLAY_PACKAGE_NAME, RTDN, budget/monitoring rồi deploy được chủ app cho phép.
+- Backend hiện đã test Firestore emulator; Auth/Play trong test dùng mock. Chạy CI Node 22 và emulator/runtime hiện hành trước triển khai.
 
-## 3. Hoàn thiện tài khoản và thương mại
+## Chốt sản phẩm và pháp lý trước phát hành
 
-- Trial 72 giờ có xác thực phía server, nhất quán khi đổi thiết bị/cài lại; hiện vẫn trial cục bộ.
-- Liên kết Google/Facebook vào cùng tài khoản; đổi tài khoản và migration/cách ly DB, avatar, media, cache, exports. Hiện nhật ký cục bộ chỉ pin vào tài khoản đầu tiên, không hỗ trợ đổi chủ.
-- Đồng bộ/khôi phục dữ liệu cloud nếu triển khai; đăng nhập hiện không tải lịch sử/ảnh/GPS lên cloud.
-- Xóa tài khoản và dữ liệu, kể cả trường hợp chủ Family; xử lý vòng đời nhóm khi chủ nhóm cần rời/xóa nhóm.
-- Nâng/hạ/đổi gói và offer nếu cần; hiện UI chặn mua thêm khi đã có quyền trả phí để tránh mua trùng.
-- Hoàn thiện UX trạng thái gói/hết hạn và thông báo lỗi trước phát hành.
-- Test Auth/Firestore emulator: phân quyền, race giành ghế Family, lời mời hết hạn/dùng lại và giao dịch trùng.
-- Test Google Play sandbox: mua đủ năm gói, pending, restore, acknowledgement retry, renew, grace/on-hold, hết hạn, hoàn tiền/thu hồi, tài khoản sai và token thay thế.
-- Test lease ngoại tuyến 24 giờ và thu hồi Family; hoàn thiện rate limits, giám sát lỗi/chi phí và vận hành backend.
+- Chủ thể/liên hệ/market/age trong bản nháp privacy VI/EN và terms; URL policy/hỗ trợ/yêu cầu xóa ngoài app; Data Safety và SDK disclosures.
+- Duyệt retention 90 ngày và hành vi xóa account mất liên kết khôi phục Lifetime, định nghĩa Lifetime/chính sách ngừng dịch vụ.
+- Resolve Android transitive/native SBOM, hoàn tất license/asset/notice review. Source inventory đã sinh, chưa phải release clearance.
+- Release signing/version/AAB/listing/internal-closed testing và nghiệm thu hiệu năng/độ chính xác.
 
-## 4. Phát hành thương mại
+## Phạm vi chưa bổ sung
 
-- Chính sách riêng tư, điều khoản, URL hỗ trợ/xóa tài khoản và khai báo Data Safety/SDK.
-- Hoàn tất review brand/assets/license, notices/SBOM và nghĩa vụ dependency theo plan.
-- Kiểm thử pin, hiệu năng, bộ nhớ, GPS nền, quyền và không mất phiên/không lộ dữ liệu giữa tài khoản.
-- Release signing, versioning, AAB, listing và internal/closed testing theo yêu cầu Play Console tại thời điểm nộp.
-- Bản đồ gói tỉnh/thành tự phân phối/CDN/checksum chưa có; hiện offline là các vùng nhỏ qua MapLibre/OpenFreeMap. Xác minh giới hạn và quyền phân phối trước mở rộng.
-
-Không coi phần commerce hiện tại là sẵn sàng thu phí thật: mới có source tích hợp, chưa build/test end-to-end hoặc triển khai dịch vụ.
+- Đồng bộ/khôi phục nhật ký cloud, gộp hai tài khoản đã tồn tại và chuyển dữ liệu giữa điện thoại không nằm trong phần commerce cục bộ này. Hiện hỗ trợ chuyển toàn bộ guest diary sang một account mới, giữ account cũ riêng.
+- History/editor/sharing còn một số lọc ngày ở Kotlin, visit ledger/offline policy còn migration riêng; không cần chuyển các API phần cứng Android sang Rust.
+- Bản đồ gói tỉnh/thành tự phân phối/CDN/checksum chưa có; hiện offline là vùng nhỏ MapLibre/OpenFreeMap.
+- Chưa có benchmark Android trước/sau để định lượng tăng tốc/pin.

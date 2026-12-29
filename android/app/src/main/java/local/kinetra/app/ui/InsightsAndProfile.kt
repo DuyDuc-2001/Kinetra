@@ -28,18 +28,18 @@ import uniffi.kinetra_core.*
 import java.time.LocalDate
 import java.time.YearMonth
 
-@Composable internal fun InsightsScreen(history: List<ActivitySnapshot>, today: LocalDate, onHistory: () -> Unit, onRecords: () -> Unit, onRecap: () -> Unit = {}) {
+@Composable internal fun InsightsScreen(summary: DashboardSummary?, today: LocalDate, onHistory: () -> Unit, onRecords: () -> Unit, onRecap: () -> Unit = {}) {
     PageHeader(tr(R.string.ui_statistics_adf1a7))
     OutlinedButton(onClick=onRecap,modifier=Modifier.fillMaxWidth().padding(top=10.dp)) {
         Glyph(R.drawable.ic_images,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text(tr(R.string.ui_create_a_weekly_monthly_recap_f8123e),style=MaterialTheme.typography.labelMedium)
     }
     Spacer(Modifier.height(14.dp))
     val days = (6L downTo 0L).map { today.minusDays(it) }
-    val totals = days.map { day -> history.filter { activityDay(it) == day }.sumOf { it.distanceM }/1000 }
+    val totals = summary?.days?.map { it.totals.distanceM / 1000 } ?: List(7) { 0.0 }
     KCard {
         Column(Modifier.padding(15.dp)) {
             Text(tr(R.string.ui_last_7_days_294086), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${formatDecimal(totals.sum())} km", style = MaterialTheme.typography.displayMedium)
+            Text(summary?.totals?.let { "${formatDecimal(it.distanceM/1000)} km" } ?: "—", style = MaterialTheme.typography.displayMedium)
             Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
                 val max = (totals.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
                 totals.forEach { total ->
@@ -62,8 +62,8 @@ import java.time.YearMonth
     Text(tr(R.string.ui_by_sport_d93bf9), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 10.dp))
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {
         Sport.entries.forEachIndexed { index, sport ->
-            val items = history.filter { it.sport == sport }
-            SettingsRow(sport.icon(), sport.label(), onHistory, tr(R.string.ui_workouts_km_e8fa5a, tq(R.plurals.workout_count, items.size, items.size), formatDecimal(items.sumOf { it.distanceM }/1000)), divider = index < 2)
+            val total = summary?.sports?.firstOrNull { it.sport == sport }?.totals
+            SettingsRow(sport.icon(), sport.label(), onHistory, total?.let { tr(R.string.ui_workouts_km_e8fa5a, tq(R.plurals.workout_count, it.workoutCount, it.workoutCount), formatDecimal(it.distanceM/1000)) } ?: "—", divider = index < 2)
         }
     } }
 }

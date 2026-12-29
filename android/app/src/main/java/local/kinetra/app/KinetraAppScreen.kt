@@ -37,6 +37,19 @@ internal fun KinetraAppScreen(
 ) {
     val state by repository.state.collectAsState()
     val actions = rememberCoroutineScope()
+    // Query one Rust summary off the GPS dispatcher; recomposition never resums the history.
+    var dashboard by remember { mutableStateOf<DashboardSummary?>(null) }
+    var summaryDay by remember { mutableStateOf(LocalDate.now()) }
+    var summaryRetry by remember { mutableIntStateOf(0) }
+    var summaryError by remember { mutableStateOf(false) }
+    LaunchedEffect(state.ready, state.history, summaryDay, summaryRetry) {
+        if (state.ready) {
+            dashboard = null; summaryError = false
+            try { dashboard = repository.dashboardSummary(summaryDay) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { summaryError = true }
+        }
+    }
     val context = LocalContext.current
     val view = LocalView.current
     val settings = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
@@ -98,6 +111,13 @@ internal fun KinetraAppScreen(
     val live = tab == 2 && current != null && detail == null && !historyVisible
     val previewEnabled = state.ready && tab == 2 && current == null && selectedId == null && !historyVisible && !offlineMapsVisible && countdown == 0
     val lifecycle = (context as ComponentActivity).lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            summaryDay = LocalDate.now()
+            summaryRetry++
+            while (true) { delay(60_000); summaryDay = LocalDate.now() }
+        }
+    }
     DisposableEffect(setupLocation, lifecycle, previewEnabled, locationRefresh) {
         fun updatePreview() {
             if (previewEnabled && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) setupLocation.start()
@@ -239,24 +259,30 @@ internal fun KinetraAppScreen(
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 18.dp)) {
                 state.error?.let { ErrorNotice(it, repository::clearError) }
+                if (summaryError && !offlineMapsVisible && detail == null && !historyVisible && tab in listOf(0, 3)) {
+                    KCard(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                        Text(tr(R.string.analytics_load_failed), Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { summaryRetry++ }) { Text(tr(R.string.analytics_retry)) }
+                    }
+                }
                 when {
                     !state.ready -> { Spacer(Modifier.height(40.dp)); CircularProgressIndicator(); Text(tr(R.string.ui_opening_diary_1366be)) }
                     offlineMapsVisible -> OfflineMapsScreen(dark, route.lastOrNull(), ::back)
                     detail != null -> ActivityDiaryScreen(repository, detail, route, state.journalAccess?.canViewJournal == true, state.mediaRevision, ::back) { context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","card").putExtra("session",detail.sessionId)) }
                     historyVisible -> HistoryScreen(state.history, historyDate?.let(LocalDate::parse), ::back) { selectedId = it.sessionId }
-                    tab == 0 -> HomeScreen(state.history, route, weeklyGoal, LocalDate.now(),
+                    tab == 0 -> HomeScreen(state.history, route, weeklyGoal, summaryDay,
                         onProfile = { tab = 4 }, onTheme = { changeTheme(if (dark) "light" else "dark") }, dark = dark,
                         onNotifications = ::openNotifications, onGoal = { goalText = weeklyGoal?.toString().orEmpty(); goalEditor = true },
                         onHistory = { showHistory() }, onDate = { showHistory(it) }, onSelect = { selectedId = it.sessionId },
                         onStart = { tab = 2 }, onShare = { state.history.firstOrNull()?.let { recent -> context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","card").putExtra("session",recent.sessionId)) } },
-                        avatarRevision = avatarRevision, displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) })
+                        avatarRevision = avatarRevision, displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) }, summary = dashboard)
                     tab == 2 -> RecordScreen(sport, countdown, onSport = { cancelWorkoutStart(); sport = it }, onStart = ::requestWorkoutStart,
                         onCancel = ::cancelWorkoutStart, onMaps = { cancelWorkoutStart(); offlineMapsVisible = true },
                         audioEnabled = audioEnabled, onAudio = { audioSettingsVisible = true },
                         preview = setupGps, onEnableLocation = openLocationSettings, onRequestLocationPermission = requestPreviewPermission,
                         onAudioEnabledChange = ::setAudioEnabled)
                     tab == 1 -> PhotoCalendarScreen(repository, state.journalAccess, state.mediaRevision, onSelect = { selectedId = it.sessionId }, onHistory = { showHistory() })
-                    tab == 3 -> InsightsScreen(state.history, LocalDate.now(), onHistory = { showHistory() }, onRecords = { unavailable(tr(R.string.ui_personal_records_68c9e7)) },onRecap={context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","recap"))})
+                    tab == 3 -> InsightsScreen(dashboard, summaryDay, onHistory = { showHistory() }, onRecords = { unavailable(tr(R.string.ui_personal_records_68c9e7)) },onRecap={context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","recap"))})
                     tab == 4 -> ProfileScreen(dark, theme, privateNotice,
                         onThemeToggle = { changeTheme(if (dark) "light" else "dark") }, onTheme = ::changeTheme,
                         onPrivateNotice = { privateNotice = it; settings.edit().putBoolean("privateNotification", it).apply() },

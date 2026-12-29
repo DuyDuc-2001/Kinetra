@@ -45,30 +45,26 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
     var yearText by remember { mutableStateOf("") }
     val month = YearMonth.parse(monthText)
     val sport = sportName?.let { Sport.valueOf(it) }
-    var activities by remember { mutableStateOf<List<ActivitySnapshot>>(emptyList()) }
+    var calendar by remember { mutableStateOf<CalendarMonth?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var covers by remember { mutableStateOf<Map<String, MediaItem>>(emptyMap()) }
-    var mediaBySession by remember { mutableStateOf<Map<String, List<MediaItem>>>(emptyMap()) }
     var selectedMedia by remember { mutableStateOf<MediaItem?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     fun changeMonth(next: YearMonth) { monthText = next.toString(); selectedDate = next.atDay(1).toString() }
     LaunchedEffect(allowed, monthText, sportName, revision) {
-        activities = emptyList(); covers = emptyMap(); mediaBySession = emptyMap(); error = null
-        runCatching {
-            val filtered = repository.journalHistory().filter { YearMonth.from(activityDay(it)) == month && (sport == null || it.sport == sport) }
-            val coverResult = mutableMapOf<String, MediaItem>()
-            val mediaResult = mutableMapOf<String, List<MediaItem>>()
-            for (activity in filtered) {
-                val media = repository.sessionMedia(activity.sessionId)
-                mediaResult[activity.sessionId] = media
-                val cover = repository.journalNote(activity.sessionId).coverMediaId
-                (media.find { it.id == cover } ?: media.firstOrNull { it.kind == MediaKind.PHOTO } ?: media.firstOrNull())?.let { coverResult[activity.sessionId] = it }
-            }
-            activities = filtered; covers = coverResult; mediaBySession = mediaResult
-        }.onFailure { error = tr(R.string.ui_could_not_open_the_diary_your_trial_may_have_exp_d4baf7) }
+        calendar = null; selectedMedia = null; error = null
+        try { calendar = repository.calendarMonth(month, sport) }
+        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { error = tr(R.string.ui_could_not_open_the_diary_your_trial_may_have_exp_d4baf7) }
     }
-    val byDay = activities.groupBy { activityDay(it) }
+    // Index the core result for rendering; date grouping, totals and cover policy live in Rust.
+    val byDay = remember(calendar) { calendar?.days?.associateBy { LocalDate.parse(it.day) }.orEmpty() }
+    val entries = remember(calendar) { calendar?.days?.flatMap { it.entries }?.associateBy { it.activity.sessionId }.orEmpty() }
+    val activities = remember(entries) { entries.values.map { it.activity } }
+    val mediaBySession = remember(entries) { entries.mapValues { it.value.media } }
+    val covers = remember(entries) { entries.mapNotNull { (id, entry) ->
+        entry.media.firstOrNull { it.id == entry.coverMediaId }?.let { id to it }
+    }.toMap() }
     PageHeader(tr(R.string.ui_calendar_18dd0d)) {
         if(mediaBySession.values.any { it.isNotEmpty() }) RoundAction(R.drawable.ic_share2,tr(R.string.ui_share_from_calendar_ef351c),{
             context.startActivity(android.content.Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","media").putExtra("day",selectedDate))
@@ -99,7 +95,8 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
             calendarCells(month).chunked(7).forEach { week ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     week.forEach { date ->
-                        val sessions = byDay[date].orEmpty()
+                        val daySummary = byDay[date]
+                        val sessions = daySummary?.entries?.map { it.activity }.orEmpty()
                         val cover = if (simple) null else sessions.firstNotNullOfOrNull { covers[it.sessionId] }
                         val selected = date?.toString() == selectedDate
                         Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(11.dp))
@@ -115,8 +112,8 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
                                 Text(date.dayOfMonth.toString(), Modifier.align(if (cover != null) Alignment.TopStart else Alignment.TopCenter).padding(top = 4.dp, start = if (cover != null) 6.dp else 0.dp),
                                     color = textColor, fontWeight = if (cover != null || selected) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.bodySmall)
                                 if (sessions.isNotEmpty()) {
-                                    Text(formatDecimal(sessions.sumOf { it.distanceM } / 1000, 1), Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), color = textColor, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                                    Row(Modifier.align(Alignment.TopEnd).padding(2.dp)) { sessions.map { it.sport }.distinct().take(3).forEach { Glyph(it.icon(), modifier = Modifier.size(7.dp), color = textColor) } }
+                                    Text(formatDecimal((daySummary?.totals?.distanceM ?: 0.0) / 1000, 1), Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), color = textColor, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                    Row(Modifier.align(Alignment.TopEnd).padding(2.dp)) { daySummary?.sports.orEmpty().forEach { Glyph(it.icon(), modifier = Modifier.size(7.dp), color = textColor) } }
                                 }
                             }
                         }
@@ -128,7 +125,7 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
     }
     error?.let { Text(it, Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.error) }
     val day = LocalDate.parse(selectedDate)
-    val chosen = byDay[day].orEmpty().sortedBy { it.startedUtcMs }
+    val chosen = byDay[day]?.entries?.map { it.activity }.orEmpty()
     Row(Modifier.fillMaxWidth().padding(top = 17.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Text(day.format(DateTimeFormatter.ofPattern("EEEE, dd/MM", AppLanguage.locale())), style = MaterialTheme.typography.titleMedium)
         Text(tr(R.string.ui_activities_38548d, tq(R.plurals.activity_count, chosen.size, chosen.size)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -153,8 +150,8 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
     }
     Spacer(Modifier.height(2.dp))
     KCard { Column(Modifier.padding(15.dp)) {
-        DataStats(listOf(activities.size.toString() to tr(R.string.ui_workouts_this_month_ab8496), formatDecimal(activities.sumOf { it.distanceM } / 1000) to "Km", activities.sumOf { it.estimatedKcal }.toInt().toString() to tr(R.string.ui_estimated_kcal_29c111)))
-        Text(tr(R.string.ui_workout_time_8ebb6c, if (activities.any { it.activeMs == null }) "—" else shortDuration(activities.sumOf { it.activeMs ?: 0L })), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DataStats(listOf((calendar?.totals?.workoutCount?.toString() ?: "—") to tr(R.string.ui_workouts_this_month_ab8496), (calendar?.totals?.let { formatDecimal(it.distanceM / 1000) } ?: "—") to "Km", (calendar?.totals?.estimatedKcal?.toInt()?.toString() ?: "—") to tr(R.string.ui_estimated_kcal_29c111)))
+        Text(tr(R.string.ui_workout_time_8ebb6c, calendar?.totals?.activeMs?.let(::shortDuration) ?: "—"), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } }
     Text(tr(R.string.ui_photos_videos_stay_private_on_this_device_uninst_f6c340), Modifier.padding(top = 12.dp),
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -165,6 +162,6 @@ internal fun calendarCells(month: YearMonth): List<LocalDate?> {
     selectedMedia?.let { item ->
         SessionMediaViewer(repository, item, { selectedMedia = null }, onCover = if (item.kind == MediaKind.PHOTO) ({ scope.launch {
             runCatching { repository.setCover(item.sessionId, item.id) }.onSuccess { selectedMedia = null }.onFailure { error = tr(R.string.ui_could_not_set_the_cover_photo_cf8f2a) }
-        } }) else null, siblings = mediaBySession[item.sessionId].orEmpty(), onNavigate = { selectedMedia = it }, timezoneId = activities.find { it.sessionId == item.sessionId }?.timezoneId ?: java.time.ZoneId.systemDefault().id)
+        } }) else null, siblings = mediaBySession[item.sessionId].orEmpty(), onNavigate = { selectedMedia = it }, timezoneId = entries[item.sessionId]?.activity?.timezoneId ?: java.time.ZoneId.systemDefault().id)
     }
 }

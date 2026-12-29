@@ -12,6 +12,10 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 class KinetraApp : Application() {
+    override fun attachBaseContext(base: Context) {
+        AccountRouting.initialize(base)
+        super.attachBaseContext(AccountRouting.wrap(base))
+    }
     private val widgetPreferences = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
         if(key=="weeklyGoalKm") repository.scope.launch { runCatching { KinetraWidgets.update(this@KinetraApp) } }
     }
@@ -30,6 +34,8 @@ class KinetraApp : Application() {
     }
     override fun onCreate() {
         super.onCreate()
+        if (AccountRouting.restartProcess(this)) return
+        androidx.work.WorkManager.initialize(this, androidx.work.Configuration.Builder().build())
         AppLanguage.initialize(this)
         repository = ActivityRepository(this)
         OfflineVisits.restore(this)
@@ -120,9 +126,11 @@ class ActivityRepository(context: Context) {
 
     fun start(session: String, sport: Sport) {
         if (mutable.value.current != null) return
+        check(!AccountRouting.transitioning)
         val snapshot = core.start(session, "start-$session", sport, System.currentTimeMillis(), now(), bootId,
             java.util.TimeZone.getDefault().id)
         mutable.value = mutable.value.copy(current = snapshot, lastSaved = null, recovery = false, route = emptyList(), routeSessionId = session, error = null, journalAccess = core.journalAccess(System.currentTimeMillis()))
+        (appContext as KinetraApp).accounts.refreshAccess()
         routeCursor = 0
         routeSession = session
         scope.launch { runCatching { KinetraWidgets.update(appContext) } }
@@ -195,6 +203,14 @@ class ActivityRepository(context: Context) {
             mutable.value = mutable.value.copy(route = mutable.value.route + batch.points)
         } while (batch.points.size == 1000)
     }
+    fun applyServerAccess(data: Map<*, *>) {
+        val serverNow = (data["serverNow"] as? Number)?.toLong() ?: return
+        val started = (data["trialStartedAt"] as? Number)?.toLong()
+        val expires = (data["trialExpiresAt"] as? Number)?.toLong()
+        if (started != null && expires != null) core.applyVerifiedTrial(started, expires, serverNow)
+        applyVerifiedMembership(if (data["paidActive"] == true) (data["paidLeaseUntil"] as? Number)?.toLong() ?: 0L else 0L, serverNow)
+    }
+
     fun applyVerifiedMembership(leaseUntil: Long, serverNow: Long) {
         core.applyVerifiedMembership(leaseUntil, serverNow)
         refreshJournalAccess()
@@ -238,6 +254,13 @@ class ActivityRepository(context: Context) {
         mediaFiles.remove(item)
     }
 
+    suspend fun dashboardSummary(today: java.time.LocalDate): DashboardSummary = withContext(sharingDispatcher) {
+        sharingCore.dashboardSummary(today.toString())
+    }
+    suspend fun calendarMonth(month: java.time.YearMonth, sport: Sport?): CalendarMonth = withContext(sharingDispatcher) {
+        sharingCore.calendarMonth(month.toString(), sport, System.currentTimeMillis())
+    }
+
     suspend fun journalHistory(): List<ActivitySnapshot> = withContext(dispatcher) { core.journalHistory(System.currentTimeMillis()) }
     suspend fun sessionMedia(session: String): List<MediaItem> = withContext(dispatcher) { core.sessionMedia(session, System.currentTimeMillis()) }
     suspend fun journalNote(session: String): JournalNote = withContext(dispatcher) { core.journalNote(session, System.currentTimeMillis()) }
@@ -271,7 +294,7 @@ class ActivityRepository(context: Context) {
         }
     }
 
-    val ownerId: String get() = "local-owner"
+    val ownerId: String get() = AccountRouting.key
     suspend fun requireShareAccess() = withContext(sharingDispatcher) {
         check(sharingCore.journalAccess(System.currentTimeMillis()).canViewJournal) { "Journal access required" }
     }

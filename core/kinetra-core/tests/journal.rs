@@ -272,3 +272,29 @@ fn membership_expiry_keeps_current_capture_grant_but_not_the_next_workout() {
     start(&c, "free", after_trial + 2000, 4000);
     assert!(!c.can_capture("free".into(), after_trial + 2000).unwrap());
 }
+
+#[test]
+fn verified_trial_overrides_fresh_local_trial_and_cannot_be_extended() {
+    let c = core();
+    start(&c, "new-install", UTC, 0);
+    c.apply_verified_trial(UTC - HOURS_72, UTC, UTC).unwrap();
+    assert!(!c.journal_access(UTC).unwrap().can_view_journal);
+    c.apply_verified_trial(UTC, UTC + HOURS_72, UTC + 1000)
+        .unwrap();
+    assert!(!c.journal_access(UTC + 1000).unwrap().can_view_journal);
+    assert_eq!(
+        c.journal_access(UTC).unwrap().trial_started_utc_ms,
+        Some(UTC - HOURS_72)
+    );
+}
+#[test]
+fn verified_trial_before_any_local_workout_restores_existing_account_trial() {
+    let c = core();
+    c.apply_verified_trial(UTC - 1000, UTC - 1000 + HOURS_72, UTC)
+        .unwrap();
+    assert!(c.journal_access(UTC).unwrap().can_view_journal);
+    assert!(c
+        .apply_verified_trial(UTC + 1000, UTC + 1000 + HOURS_72, UTC)
+        .is_err());
+    assert!(c.apply_verified_trial(UTC, UTC + 1000, UTC).is_err());
+}

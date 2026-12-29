@@ -9,7 +9,7 @@ import androidx.activity.ComponentActivity
 open class LocalizedActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
         AppLanguage.invalidate()
-        super.attachBaseContext(AppLanguage.wrap(newBase))
+        super.attachBaseContext(AppLanguage.wrap(AccountRouting.wrap(newBase)))
     }
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

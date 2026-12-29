@@ -33,13 +33,15 @@ internal fun MembershipDialog(repository: ActivityRepository, onClose: () -> Uni
     var familyActive by remember { mutableStateOf(false) }
     var familyBusy by remember { mutableStateOf(false) }
     var familyError by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDissolve by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<String?>(null) }
     val appState by repository.state.collectAsState()
     val store = remember(account.uid) { if (account.uid != null) PlayStore(activity, accounts, repository) else null }
     DisposableEffect(store) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) store?.restore()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) store?.resume()
         }
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer); store?.close() }
@@ -74,7 +76,7 @@ internal fun MembershipDialog(repository: ActivityRepository, onClose: () -> Uni
         } else { members = emptyList(); owner = false; familyActive = false }
     }
     MediaSheetDialog(onClose) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text(tr(R.string.membership_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = onClose) { Text(tr(R.string.auth_close)) }
@@ -86,26 +88,30 @@ internal fun MembershipDialog(repository: ActivityRepository, onClose: () -> Uni
             } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(account.name ?: tr(R.string.account_signed_in), style = MaterialTheme.typography.titleMedium)
-                Text(tr(if (storeState.access?.get("active") == true) R.string.membership_active else R.string.membership_free))
+                Text(tr(if (storeState.access?.get("paidActive") == true) R.string.membership_active else if (storeState.access?.get("source") == "trial") R.string.membership_trial else R.string.membership_free))
+                if (storeState.access?.get("source") == "trial") storeState.access?.get("trialExpiresAt")?.let { expiry ->
+                    (expiry as? Number)?.toLong()?.let { Text(tr(R.string.membership_expiry, membershipDate(it))) }
+                }
+                Text(tr(R.string.membership_change_hint), style = MaterialTheme.typography.bodySmall)
+                (storeState.access?.get("ownedProducts") as? List<*>)?.forEach { item ->
+                    val product = item as? Map<*, *> ?: return@forEach
+                    Text(tr(R.string.membership_product_status, membershipProductTitle(product["productId"].toString()), membershipStateTitle(product["state"].toString())), style = MaterialTheme.typography.bodySmall)
+                    (product["expiresAt"] as? Number)?.toLong()?.let { Text(tr(R.string.membership_plan_expiry, membershipDate(it)), style = MaterialTheme.typography.bodySmall) }
+                    product["deferredProductId"]?.let { Text(tr(R.string.membership_scheduled, membershipProductTitle(it.toString())), style = MaterialTheme.typography.bodySmall) }
+                }
                 Text(tr(R.string.membership_features), style = MaterialTheme.typography.bodySmall)
+                if (storeState.pending) Text(tr(R.string.membership_pending), color = MaterialTheme.colorScheme.primary)
                 if (storeState.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 storeState.error?.let { Text(tr(it), color = MaterialTheme.colorScheme.error) }
                 if (storeState.offers.isEmpty()) Text(tr(R.string.membership_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 storeState.offers.forEach { offer ->
                     KCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(tr(when (offer.product.productId) {
-                                "kinetra_monthly" -> R.string.membership_monthly
-                                "kinetra_yearly" -> R.string.membership_yearly
-                                "kinetra_family_yearly" -> R.string.membership_family_yearly
-                                "kinetra_lifetime" -> R.string.membership_lifetime
-                                else -> R.string.membership_family_lifetime
-                            }), style = MaterialTheme.typography.titleMedium)
+                            Text(membershipProductTitle(offer.product.productId), style = MaterialTheme.typography.titleMedium)
                             Text(offer.price)
                             Text(tr(if (offer.period == null) R.string.membership_once else R.string.membership_renewal),
                                 style = MaterialTheme.typography.bodySmall)
-                            Button(onClick = { store?.buy(offer) }, enabled = storeState.ready && !storeState.busy &&
-                                storeState.access != null && storeState.access?.get("active") != true,
+                            Button(onClick = { store?.buy(offer) }, enabled = store?.canBuy(offer) == true,
                                 modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.membership_buy)) }
                         }
                     }
@@ -139,20 +145,57 @@ internal fun MembershipDialog(repository: ActivityRepository, onClose: () -> Uni
                     Button(onClick = { familyAction("acceptFamilyInvite", mapOf("code" to invite.trim())) },
                         enabled = !familyBusy && invite.isNotBlank()) { Text(tr(R.string.family_join)) }
                 }
-                TextButton(onClick = { confirmSignOut = true }, enabled = appState.current == null && !storeState.busy && !familyBusy) {
+                TextButton(onClick = { confirmSignOut = true }, enabled = appState.current == null && !account.busy && !storeState.busy && !familyBusy) {
                     Text(tr(R.string.account_sign_out))
                 }
+                if ("google.com" !in account.providers) TextButton(onClick = { accounts.google(activity, link = true) }, enabled = !account.busy) { Text(tr(R.string.account_link_google)) }
+                if ("facebook.com" !in account.providers) TextButton(onClick = { accounts.facebook(activity, link = true) }, enabled = !account.busy) { Text(tr(R.string.account_link_facebook)) }
+                Text(tr(R.string.account_reauth_hint), style = MaterialTheme.typography.bodySmall)
+                if ("google.com" in account.providers) TextButton(onClick = { accounts.google(activity, reauthenticate = true) }, enabled = !account.busy) { Text(tr(R.string.account_reauth_google)) }
+                if ("facebook.com" in account.providers) TextButton(onClick = { accounts.facebook(activity, reauthenticate = true) }, enabled = !account.busy) { Text(tr(R.string.account_reauth_facebook)) }
+                if (owner) TextButton(onClick = { confirmDissolve = true }, enabled = !familyBusy) { Text(tr(R.string.family_dissolve)) }
+                TextButton(onClick = { confirmDelete = true }, enabled = appState.current == null && account.reauthenticated && !account.busy && !familyBusy && !storeState.busy) { Text(tr(R.string.account_delete), color = MaterialTheme.colorScheme.error) }
+                account.error?.let { Text(tr(it), color = MaterialTheme.colorScheme.error) }
                 Text(tr(R.string.account_device_hint), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
             }
         }
     }
+    if (confirmDelete || confirmDissolve) AlertDialog(onDismissRequest = { confirmDelete = false; confirmDissolve = false },
+        title = { Text(tr(if (confirmDelete) R.string.account_delete else R.string.family_dissolve)) },
+        text = { Text(tr(if (confirmDelete) R.string.account_delete_hint else R.string.family_dissolve_hint)) },
+        confirmButton = { TextButton(onClick = {
+            if (confirmDelete) accounts.deleteAccount(activity) else familyAction("dissolveFamily", mapOf("confirm" to true))
+            confirmDelete = false; confirmDissolve = false
+        }) { Text(tr(R.string.ui_got_it_f46981)) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false; confirmDissolve = false }) { Text(tr(R.string.auth_close)) } })
     if (confirmSignOut || removeTarget != null) AlertDialog(onDismissRequest = { confirmSignOut = false; removeTarget = null },
         title = { Text(tr(if (confirmSignOut) R.string.account_sign_out else R.string.family_remove)) },
         text = { Text(tr(if (confirmSignOut) R.string.account_device_hint else R.string.family_remove_hint)) },
         confirmButton = { TextButton(onClick = {
-            if (confirmSignOut) accounts.signOut() else removeTarget?.let { familyAction("removeFamilyMember", mapOf("memberUid" to it)) }
+            if (confirmSignOut) accounts.signOut(activity) else removeTarget?.let { familyAction("removeFamilyMember", mapOf("memberUid" to it)) }
             confirmSignOut = false; removeTarget = null
         }) { Text(tr(R.string.ui_got_it_f46981)) } },
         dismissButton = { TextButton(onClick = { confirmSignOut = false; removeTarget = null }) { Text(tr(R.string.auth_close)) } })
 }
+
+internal fun membershipProductTitle(id: String): String = tr(when (id) {
+    "kinetra_monthly" -> R.string.membership_monthly
+    "kinetra_yearly" -> R.string.membership_yearly
+    "kinetra_family_yearly" -> R.string.membership_family_yearly
+    "kinetra_lifetime" -> R.string.membership_lifetime
+    "kinetra_family_lifetime" -> R.string.membership_family_lifetime
+    else -> R.string.membership_title
+})
+internal fun membershipStateTitle(state: String): String = tr(when (state) {
+    "SUBSCRIPTION_STATE_ACTIVE", "PURCHASED" -> R.string.membership_active
+    "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" -> R.string.membership_grace
+    "SUBSCRIPTION_STATE_CANCELED" -> R.string.membership_canceled
+    "SUBSCRIPTION_STATE_ON_HOLD" -> R.string.membership_hold
+    "SUBSCRIPTION_STATE_PAUSED" -> R.string.membership_paused
+    "SUBSCRIPTION_STATE_PENDING", "PENDING" -> R.string.membership_pending
+    else -> R.string.membership_expired
+})
+
+internal fun membershipDate(utcMs: Long): String = java.time.Instant.ofEpochMilli(utcMs).atZone(java.time.ZoneId.systemDefault())
+    .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT).withLocale(AppLanguage.locale()))

@@ -10,6 +10,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -61,6 +62,25 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
             val account by accounts.state.collectAsState()
             val appState by repository.state.collectAsState()
             val showApp = account.uid != null || entryAccepted || appState.current != null || finishRequest != null || widgetRequest != null
+            if (account.pendingSwitch || account.changingDiary) {
+                local.kinetra.app.ui.KinetraTheme(dark) {
+                    androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+                    }
+                    if (account.pendingSwitch && !account.busy) androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { if (AccountRouting.isGuest(this@MainActivity)) accounts.cancelSwitch() },
+                        title = { androidx.compose.material3.Text(tr(R.string.account_switch_title) + (account.name?.let { " · $it" } ?: "")) },
+                        text = { androidx.compose.material3.Text(tr(if (account.canAdoptGuest) R.string.account_adopt_hint else R.string.account_switch_hint)) },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { accounts.confirmSwitch(this@MainActivity, false) }) { androidx.compose.material3.Text(tr(if (account.switchingToGuest) R.string.auth_continue_local else R.string.account_open_separate)) } },
+                        dismissButton = { androidx.compose.foundation.layout.Column {
+                            if (account.canAdoptGuest) androidx.compose.material3.TextButton(onClick = { accounts.confirmSwitch(this@MainActivity, true) }) { androidx.compose.material3.Text(tr(R.string.account_adopt)) }
+                            if (AccountRouting.isGuest(this@MainActivity)) androidx.compose.material3.TextButton(onClick = accounts::cancelSwitch) { androidx.compose.material3.Text(tr(R.string.auth_close)) }
+                        } })
+                    account.error?.let { error -> androidx.compose.material3.AlertDialog(onDismissRequest = accounts::clearError,
+                        text = { androidx.compose.material3.Text(tr(error)) }, confirmButton = { androidx.compose.material3.TextButton(onClick = accounts::clearError) { androidx.compose.material3.Text(tr(R.string.auth_close)) } }) }
+                }
+                return@setContent
+            }
             if (!showApp) SideEffect {
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(local.kinetra.app.ui.kinetraWindowBackground(dark).toArgb()))
                 androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -105,6 +125,7 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
         super.onSaveInstanceState(outState)
     }
     private fun maybePromptLocation() {
+        if (accounts.state.value.pendingSwitch || accounts.state.value.changingDiary) return
         if (!getSharedPreferences("installation", MODE_PRIVATE).getBoolean(INITIAL_PERMISSIONS_REQUESTED, false)) return
         if ((accounts.state.value.uid == null && !entryAccepted && repository.state.value.current == null && finishRequest == null && widgetRequest == null) || !repository.state.value.ready || initialRequestInFlight || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val manager = getSystemService(LocationManager::class.java)

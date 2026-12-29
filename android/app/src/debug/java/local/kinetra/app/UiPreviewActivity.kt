@@ -39,6 +39,7 @@ class UiPreviewActivity : LocalizedActivity() {
                 activeMs = if (i == 0) 1_684_000 else (1100+i*73)*1000L,
                 movingMs = if (i == 0) 1_684_000 else (1100+i*73)*1000L)
         }
+        val dashboard = summarizeDashboard(history, today.toString())
         val shape = listOf(11 to 83, 7 to 65, 2 to 48, 17 to 40, 14 to 29, 29 to 22, 25 to 12,
             51 to 1, 58 to 23, 73 to 18, 87 to 60, 65 to 73, 69 to 85, 42 to 95, 38 to 85, 22 to 92, 17 to 77, 11 to 83)
         val route = shape.mapIndexed { i, (x,y) -> RoutePoint(10.77-y*.00003, 106.7+x*.00003,0,i*1000L) }
@@ -54,11 +55,11 @@ class UiPreviewActivity : LocalizedActivity() {
                         when(screen) {
                             "record" -> RecordScreen(Sport.RUNNING, 0, {}, {}, {}, {}, false, {})
                             "summary" -> DetailScreen(history.first(), route, {}, {})
-                            "insights" -> InsightsScreen(history, today, {}, {})
+                            "insights" -> InsightsScreen(dashboard, today, {}, {})
                             "profile" -> ProfileScreen(dark, if (dark) "dark" else "light", false,
                                 {}, {}, {}, 0L, {}, {}, false, {}, {}, {}, {})
                             "calendar" -> CalendarIntroScreen({})
-                            else -> HomeScreen(history, route,35.0,today,{}, {},dark,{}, {}, {}, {}, {}, {}, {},displayName = "Duy Đức",greetingHour = 9)
+                            else -> HomeScreen(history, route,35.0,today,{}, {},dark,{}, {}, {}, {}, {}, {}, {},displayName = "Duy Đức",greetingHour = 9, summary = dashboard)
                         }
                     }
                 }

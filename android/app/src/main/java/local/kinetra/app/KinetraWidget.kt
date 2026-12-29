@@ -11,15 +11,14 @@ import android.view.View
 import android.widget.RemoteViews
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
-import local.kinetra.app.ui.activityDay
 import uniffi.kinetra_core.*
 import java.time.LocalDate
 
 internal data class WidgetStats(val distanceM: Double,val sessions: Int,val durationMs: Long?,val goalKm: Double?)
-internal fun widgetStats(history: List<ActivitySnapshot>,today: LocalDate,goal: Double?): WidgetStats {
-    val items=history.filter { activityDay(it) in today.minusDays(6)..today }
-    return WidgetStats(items.sumOf { it.distanceM },items.size,if(items.any { it.activeMs==null })null else items.sumOf { it.activeMs ?: 0 },goal?.takeIf { it.isFinite() && it>0 })
-}
+internal fun widgetStats(summary: DashboardSummary, goal: Double?): WidgetStats = WidgetStats(
+    summary.totals.distanceM, summary.totals.workoutCount, summary.totals.activeMs,
+    goal?.takeIf { it.isFinite() && it > 0 },
+)
 
 class KinetraWidgetProvider: AppWidgetProvider() {
     override fun onUpdate(context: Context,manager: AppWidgetManager,ids: IntArray) { dispatch(context) }
@@ -36,6 +35,16 @@ class KinetraWidgetProvider: AppWidgetProvider() {
     }
 }
 internal object KinetraWidgets {
+    fun clear(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, KinetraWidgetProvider::class.java))
+        val views = RemoteViews(context.packageName, R.layout.widget_kinetra)
+        views.setTextViewText(R.id.widget_distance, "—")
+        views.setTextViewText(R.id.widget_summary, tr(R.string.ui_open_the_app_to_load_data_848c88))
+        views.setViewVisibility(R.id.widget_progress, View.GONE)
+        views.setViewVisibility(R.id.widget_current, View.GONE)
+        ids.forEach { manager.updateAppWidget(it, views) }
+    }
     suspend fun update(context: Context) {
         val manager=AppWidgetManager.getInstance(context)
         val ids=manager.getAppWidgetIds(ComponentName(context,KinetraWidgetProvider::class.java))
@@ -43,7 +52,10 @@ internal object KinetraWidgets {
         val repository=(context.applicationContext as KinetraApp).repository
         val state=withTimeoutOrNull(4_000) { repository.state.first { it.ready || it.error!=null } }
         val prefs=context.getSharedPreferences("settings",Context.MODE_PRIVATE)
-        val stats=state?.takeIf { it.ready }?.let { widgetStats(it.history,LocalDate.now(),prefs.getString("weeklyGoalKm",null)?.toDoubleOrNull()) }
+        val summary = if (state?.ready == true) try { repository.dashboardSummary(LocalDate.now()) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { null } else null
+        val stats=summary?.let { widgetStats(it,prefs.getString("weeklyGoalKm",null)?.toDoubleOrNull()) }
         val views=RemoteViews(context.packageName,R.layout.widget_kinetra)
         views.setTextViewText(R.id.widget_period, tr(R.string.ui_last_7_days_294086))
         views.setTextViewText(R.id.widget_run, Sport.RUNNING.label())

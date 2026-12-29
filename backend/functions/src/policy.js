@@ -18,15 +18,23 @@ export function verifiedPurchase(data, productId, uid, now) {
   if (account !== hash(uid)) throw new Error('WRONG_ACCOUNT');
   if (product.type === 'inapp') return {
     productId, family: product.family, active: data.purchaseState === 0 && data.consumptionState === 0,
-    expiresAt: null, acknowledge: data.purchaseState === 0 && data.acknowledgementState === 0,
+    expiresAt: null, state: data.purchaseState === 0 ? 'PURCHASED' : data.purchaseState === 2 ? 'PENDING' : 'REVOKED', autoRenewing: false, deferredProductId: null, acknowledge: data.purchaseState === 0 && data.acknowledgementState === 0,
   };
-  const item = (data.lineItems ?? []).find(item => item.productId === productId);
+  const requested = (data.lineItems ?? []).find(item => item.productId === productId);
+  if (requested?.expiryTime !== undefined && !Number.isFinite(Date.parse(requested.expiryTime))) throw new Error('INVALID_EXPIRY');
+  const candidates = (data.lineItems ?? []).filter(item => CATALOG[item.productId]?.type === 'subs' && Number.isFinite(Date.parse(item.expiryTime)));
+  const item = candidates.filter(item => Date.parse(item.expiryTime) > now).sort((a,b) => Date.parse(b.expiryTime)-Date.parse(a.expiryTime))[0]
+    ?? candidates.find(item => item.productId === productId);
   if (!item) throw new Error('WRONG_PRODUCT');
+  // A deferred replacement keeps the old item until renewal; the future item has no expiry yet.
+  productId = item.productId;
   const expiresAt = Date.parse(item.expiryTime);
   if (!Number.isFinite(expiresAt)) throw new Error('INVALID_EXPIRY');
   const active = ['SUBSCRIPTION_STATE_ACTIVE', 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD', 'SUBSCRIPTION_STATE_CANCELED']
     .includes(data.subscriptionState) && expiresAt > now;
-  return { productId, family: product.family, active, expiresAt,
+  return { productId, family: CATALOG[productId].family, active, expiresAt,
+    state: data.subscriptionState, autoRenewing: item.autoRenewingPlan?.autoRenewEnabled === true,
+    deferredProductId: item.deferredItemReplacement?.productId ?? null,
     acknowledge: active && data.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING' };
 }
 
@@ -44,4 +52,11 @@ export function joinMembers(members, uid) {
   if (members.includes(uid)) return members;
   if (members.length >= FAMILY_SIZE) throw new Error('FAMILY_FULL');
   return [...members, uid];
+}
+
+export const TRIAL_MS = 72 * 60 * 60 * 1000;
+export function trialAccess(startedAt, now) {
+  const expiresAt = Number.isSafeInteger(startedAt) ? startedAt + TRIAL_MS : null;
+  return { trialStartedAt: startedAt ?? null, trialExpiresAt: expiresAt,
+    active: expiresAt !== null && now < expiresAt, leaseUntil: expiresAt !== null && now < expiresAt ? Math.min(now + LEASE_MS, expiresAt) : 0 };
 }

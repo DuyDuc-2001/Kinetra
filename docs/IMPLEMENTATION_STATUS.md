@@ -1,3 +1,11 @@
+## Hoàn thiện trial/account/Family/billing cục bộ — 29/12/2026 (chưa build Android/deploy)
+
+Đã thêm trial theo danh tính ở server + authoritative trial trong Rust; link Google/Facebook, namespace dữ liệu theo account, chuyển nhật ký khách khi user chọn, sign-out/switch bằng process restart có kiểm soát; xóa account có reauth/fence/retry/local cleanup; giải thể Family; thay gói và trạng thái thanh toán. 55 Rust host test pass; 36 backend test-double và 37 Firestore-emulator test pass. Android mới kiểm tra tĩnh, 5 routing test mới chưa chạy; thực tế SDK/thiết bị/Play sandbox cần đợt tích hợp sau cấu hình. Đã có source dependency inventory và bản nháp pháp lý. Chi tiết mới nhất: [COMMERCE_REVIEW.md](COMMERCE_REVIEW.md). Các đoạn phía dưới ghi lịch sử các đợt trước, không thay thế trạng thái mới này.
+
+## Rust analytics và Calendar — 29/12/2026 (chưa build Android)
+
+Đã chuyển tổng hợp Home/Thống kê/widget và nhóm/lọc/tổng Calendar/ảnh bìa về Rust; Android dùng snapshot từ core trên dispatcher đọc riêng, không cộng lại toàn bộ lịch sử trong Compose. Dùng chung quy tắc timezone với Share/Recap và gộp truy vấn metadata media. 53 test Rust host pass (11 ca analytics mới); Kotlin mới kiểm tra cú pháp và đối chiếu API bindings sinh thử, chưa compile/test Android hoặc build APK. Chưa có benchmark Android nên chưa kết luận mức tăng tốc. Firebase/Meta/Play Console/deploy tiếp tục tạm hoãn. Chi tiết: [RUST_ANALYTICS.md](RUST_ANALYTICS.md).
+
 ## Commerce source implementation — 29/12/2026 (not built/deployed)
 
 Google/Facebook sign-in SDK wiring, five Play products from the plan, membership/restore UI, Firebase Functions purchase verification/acknowledgement/RTDN/reconciliation, transactional four-person Family, and bounded verified-access bridge into Rust. No phone/SMS. 17 backend policy tests pass on Node 24; JS module import/syntax and Kotlin/XML/Rust static checks performed. Android/Rust integration not compiled; no real provider/payment/Firestore concurrency test. Deployment targets Node 22 and needs validation there. Project credentials, final Play package, product setup and actual deployment are still required. Local diary is pinned to its first signed-in account; multi-account migration/cloud sync and authoritative server trial are not implemented. See [COMMERCE_SETUP.md](COMMERCE_SETUP.md).

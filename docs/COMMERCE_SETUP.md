@@ -1,6 +1,10 @@
 # Google/Facebook, Premium, Play Billing and Family — implementation 29/12/2026
 
-## Source implemented
+## Current implementation update
+
+The initial implementation below has been extended: server identity trial, provider linking, separate account storage and explicit guest-diary adoption, deletion/Family dissolution, plan replacement, payment status/error handling and real Firestore-emulator tests. See [COMMERCE_REVIEW.md](COMMERCE_REVIEW.md) for the current behavior and limitations. No service is deployed and Android integration is not compiled.
+
+## Initial implementation (historical; see update above)
 
 Android Google Credential Manager → Firebase Authentication, Facebook Login SDK → Firebase Authentication. There is no phone/SMS sign-in. Local continuation remains available; GPS recording never waits for identity, commerce calls or network.
 
@@ -57,7 +61,7 @@ The 72-hour trial is still the original local first-workout trial; it is not yet
 - Node policy tests: 17/17 pass on local Node 24; deployment targets Node 22 (repeat CI there).
 - Backend module import/export discovery and JavaScript syntax checked, without external API calls.
 - Android Kotlin parse and XML/resource parity/reference checks only; no type resolution or Android compilation.
-- Rust formatting/parser check only. Three new core tests authored but not compiled/run.
+- Update in the subsequent Rust analytics review: 53 Rust host tests pass, including the three verified-membership tests. Android ABI/integration is still not built/tested; see RUST_ANALYTICS.md.
 - Not run: Auth/Firestore emulator authorization and concurrency tests; actual provider sign-in/cancellation/process death; Play sandbox purchases, pending completion, refund/revoke, duplicate restore, acknowledgement retries, renewal/grace/on-hold; Family races/revocation; offline lease expiry; account privacy paths.
 
 ## API references consulted

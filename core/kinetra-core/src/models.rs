@@ -222,3 +222,49 @@ pub struct RecapPosition {
     pub center_x: f64,
     pub center_y: f64,
 }
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ActivityTotals {
+    pub workout_count: i32,
+    pub distance_m: f64,
+    pub moving_ms: i64,
+    pub active_ms: Option<i64>,
+    pub estimated_kcal: f64,
+}
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct DailyTotals {
+    pub day: String,
+    pub totals: ActivityTotals,
+}
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct SportTotals {
+    pub sport: Sport,
+    pub totals: ActivityTotals,
+}
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct DashboardSummary {
+    pub from_day: String,
+    pub to_day: String,
+    pub totals: ActivityTotals,
+    pub days: Vec<DailyTotals>,
+    pub sports: Vec<SportTotals>,
+}
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct CalendarEntry {
+    pub activity: ActivitySnapshot,
+    pub media: Vec<MediaItem>,
+    pub cover_media_id: Option<String>,
+}
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct CalendarDay {
+    pub day: String,
+    pub totals: ActivityTotals,
+    pub sports: Vec<Sport>,
+    pub entries: Vec<CalendarEntry>,
+}
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct CalendarMonth {
+    pub month: String,
+    pub totals: ActivityTotals,
+    pub days: Vec<CalendarDay>,
+}

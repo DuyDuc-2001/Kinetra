@@ -33,6 +33,7 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (AccountRouting.transitioning) { stopSelf(startId); return START_NOT_STICKY }
         val id = intent?.getStringExtra(EXTRA_SESSION) ?: return START_NOT_STICKY
         val action = intent.action ?: return START_NOT_STICKY
         val current = repository.state.value.current

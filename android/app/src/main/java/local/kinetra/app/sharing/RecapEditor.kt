@@ -70,19 +70,19 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var dragged by remember { mutableStateOf<String?>(null) }
     val state by repository.state.collectAsState()
-    LaunchedEffect(Unit) { runCatching { repository.journalHistory() }.onSuccess { history=it }.onFailure { error=tr(R.string.ui_could_not_read_the_workout_list_c733aa) } }
+    LaunchedEffect(Unit) { runCatching { repository.journalHistory() }.onSuccess { history=it }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error=tr(R.string.ui_could_not_read_the_workout_list_c733aa) } }
     val inPeriod=remember(history,period) { history.filter { activityDay(it) in period.from..period.to }.sortedBy { it.startedUtcMs } }
     LaunchedEffect(period,inPeriod) {
         selectionReady=false;selected=inPeriod.map { it.sessionId }.toSet();page=0;selectionReady=true
     }
     LaunchedEffect(period.key) {
         positionsKey=null;positions=emptyList();scale=preferences.getFloat("recapScale:${period.key}",1f).toDouble().coerceIn(.6,1.35)
-        runCatching { repository.recapPositions(period.key) }.onSuccess { positions=it;positionsKey=period.key }.onFailure { error=tr(R.string.ui_could_not_read_the_recap_layout_5dff14) }
+        runCatching { repository.recapPositions(period.key) }.onSuccess { positions=it;positionsKey=period.key }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error=tr(R.string.ui_could_not_read_the_recap_layout_5dff14) }
     }
     LaunchedEffect(period,selected,hide,selectionReady) {
         snapshot=null;error=null
         if(selectionReady) { delay(250);runCatching { repository.recapSnapshot(period.from.toString(),period.to.toString(),selected.toList(),hide) }
-            .onSuccess { snapshot=it }.onFailure { error=tr(R.string.ui_could_not_summarise_this_period_select_your_work_e15fe8) } }
+            .onSuccess { snapshot=it }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error=tr(R.string.ui_could_not_summarise_this_period_select_your_work_e15fe8) } }
     }
     LaunchedEffect(positions,positionsReady,period.key,scale) {
         if(positionsReady) { delay(400);runCatching { repository.saveRecapPositions(period.key,positions) };preferences.edit().putFloat("recapScale:${period.key}",scale.toFloat()).apply() }
@@ -107,7 +107,7 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
                 val token=SafeMedia.importBackground(context,uri)
                 val bitmap=withContext(Dispatchers.IO) { checkNotNull(BitmapFactory.decodeFile(SafeMedia.backgroundFile(context,token).absolutePath)) }
                 background=bitmap;backgroundToken=token;backgroundMedia=null
-            }.onFailure { error=tr(R.string.ui_could_not_read_the_background_image_the_previous_746448) }
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error=tr(R.string.ui_could_not_read_the_background_image_the_previous_746448) }
         }
     }
     val data=snapshot
@@ -124,7 +124,7 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
             repository.requireShareAccess();repository.saveRecapPositions(period.key,positions)
             ShareExports.enqueue(context,repository,ExportSpec("recap",hideEndpoints=hide,fromDay=period.from.toString(),toDay=period.to.toString(),sessionIds=selected.toList(),
                 title=title,page=if(all)-1 else currentPage,scale=scale,positions=positions,backgroundMedia=backgroundMedia,backgroundToken=backgroundToken))
-        }.onFailure { error=tr(R.string.ui_could_not_start_export_check_your_layout_and_acc_d78a3b) }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error=tr(R.string.ui_could_not_start_export_check_your_layout_and_acc_d78a3b) }
         preparing=false
     } }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
@@ -191,7 +191,7 @@ internal fun recapPeriod(anchor: LocalDate,week: Boolean): RecapPeriod = if(week
         KLink(tr(R.string.ui_calendar_photo_f4fb16),{scope.launch {
             runCatching {
                 photos=history.flatMap { repository.sessionMedia(it.sessionId) }.filter { it.kind==MediaKind.PHOTO }
-            }.onFailure { error=tr(R.string.ui_could_not_open_the_calendar_photo_1aa62b) }
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error=tr(R.string.ui_could_not_open_the_calendar_photo_1aa62b) }
         }})
         KLink(tr(R.string.gallery),{picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))})
         KLink(tr(R.string.ui_default_background_3740d1),{background=null;backgroundMedia=null;backgroundToken=null})

@@ -45,7 +45,7 @@ private data class CalendarMedia(val item: MediaItem,val day: LocalDate)
             entries=activities.flatMap { activity -> repository.sessionMedia(activity.sessionId).map { CalendarMedia(it,activityDay(activity)) } }
                 .sortedBy { it.item.capturedUtcMs }
             dayOnly=entries.any { it.day==day }
-        }.onFailure { error=tr(R.string.ui_could_not_read_media_for_this_period_6cf130) }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error=tr(R.string.ui_could_not_read_media_for_this_period_6cf130) }
         loading=false
     }
     val shown=entries.filter { !dayOnly || it.day==day }

@@ -26,6 +26,8 @@
         <meta-data android:name="com.facebook.sdk.AutoInitEnabled" android:value="false" />
         <meta-data android:name="com.facebook.sdk.AutoLogAppEventsEnabled" android:value="false" />
         <meta-data android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled" android:value="false" />
+        <activity android:name=".AccountRestartActivity" android:exported="false" android:process=":account_restart"
+            android:theme="@android:style/Theme.NoDisplay" android:noHistory="true" android:excludeFromRecents="true" />
         <activity android:name=".MainActivity" android:configChanges="locale|layoutDirection" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -45,6 +47,9 @@
         <activity android:name=".sharing.ShareStudioActivity" android:configChanges="locale|layoutDirection" android:exported="false" android:theme="@style/Theme.Kinetra.Sheet" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.sharing" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/sharing_paths" />
+        </provider>
+        <provider android:name="androidx.startup.InitializationProvider" android:authorities="${applicationId}.androidx-startup" tools:node="merge">
+            <meta-data android:name="androidx.work.WorkManagerInitializer" android:value="androidx.startup" tools:node="remove" />
         </provider>
         <service android:name="androidx.work.impl.foreground.SystemForegroundService" android:foregroundServiceType="dataSync|mediaProcessing" tools:node="merge" />
         <receiver android:name=".KinetraWidgetProvider" android:exported="false">

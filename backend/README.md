@@ -22,4 +22,6 @@ npm test
 npm run check
 ```
 
-Unit tests cover 17 policy cases. They do not validate deployed callable authorization, Firestore transaction races, Google Play API responses or actual payments. These require emulator/integration and Play license-tester checks before release.
+The updated suite covers policy and the dependency-injected service (36 local cases plus one emulator-only rules check); see docs/COMMERCE_REVIEW.md. The suite also runs against the Firestore emulator; Auth/Play are mocked. It does not validate deployed callable token/App Check verification, real Google Play responses or actual payments. These require emulator/integration and Play license-tester checks before release.
+
+Additional current endpoints: `startTrial`, `syncAccount`, `dissolveFamily`, `deleteAccount`; hourly `completeDeletions` retries erasure and purges expired pseudonymous tombstones. See the current review for recent-auth, rate limiting, retention and account isolation.

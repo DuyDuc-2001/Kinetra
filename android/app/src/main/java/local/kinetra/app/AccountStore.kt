@@ -25,16 +25,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
 internal data class AccountState(val uid: String? = null, val name: String? = null,
-    val busy: Boolean = false, val error: Int? = null)
+    val busy: Boolean = false, val error: Int? = null, val providers: Set<String> = emptySet(),
+    val pendingSwitch: Boolean = false, val switchingToGuest: Boolean = false, val changingDiary: Boolean = false, val canAdoptGuest: Boolean = false, val reauthenticated: Boolean = false)
 
-/** Identity is separate from the existing device diary. Never change its DB/media owner silently. */
 internal class AccountStore(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val prefs = context.getSharedPreferences("account_binding", Context.MODE_PRIVATE)
     private val mutable = MutableStateFlow(AccountState())
     val state = mutable.asStateFlow()
-    private val accessMutex = Mutex()
     private val commerceMutex = Mutex()
+    private val accessMutex = Mutex()
+    private var pendingUid: String? = null
+    private enum class Purpose { SIGN_IN, LINK, REAUTHENTICATE }
+    private var purpose = Purpose.SIGN_IN
     val callbackManager: CallbackManager = CallbackManager.Factory.create()
     private val auth: FirebaseAuth? = runCatching {
         val appId = context.getString(R.string.firebase_app_id)
@@ -49,25 +51,51 @@ internal class AccountStore(private val context: Context) {
         }
     }.getOrNull()
     init {
-        auth?.addAuthStateListener { firebase ->
-            val user = firebase.currentUser
-            val bound = prefs.getString("diaryAccount", null)
-            if (user != null && bound != null && bound != user.uid) {
-                firebase.signOut()
-                mutable.value = AccountState(error = R.string.account_bound_error)
-            } else {
-                // Pin this local diary to its first signed-in identity. No destructive migration.
-                if (user != null && bound == null) prefs.edit().putString("diaryAccount", user.uid).apply()
-                val changed = mutable.value.uid != user?.uid
-                mutable.value = mutable.value.copy(uid = user?.uid, name = user?.displayName, busy = false)
-                if (user != null && changed) refreshAccess()
-            }
+        handleUser()
+        auth?.addAuthStateListener { handleUser() }
+    }
+    private fun handleUser() {
+        val user = auth?.currentUser
+        if (user == null) {
+            pendingUid = null
+            mutable.value = AccountState(pendingSwitch = !AccountRouting.isGuest(context), switchingToGuest = true)
+        } else if (!AccountRouting.matches(context, user.uid)) {
+            pendingUid = user.uid
+            mutable.value = AccountState(pendingSwitch = true, busy = state.value.busy, name = user.displayName,
+                canAdoptGuest = AccountRouting.isGuest(context) && !AccountRouting.hasAccount(context, user.uid))
+        } else {
+            val changed = state.value.uid != user.uid
+            mutable.value = mutable.value.copy(uid = user.uid, name = user.displayName,
+                providers = user.providerData.map { it.providerId }.toSet(), pendingSwitch = false)
+            if (changed) refreshAccess()
         }
     }
     fun clearError() { mutable.value = mutable.value.copy(error = null) }
-    fun google(activity: ComponentActivity) {
-        if (mutable.value.busy) return
+    private suspend fun accept(credential: com.google.firebase.auth.AuthCredential) {
+        val firebase = auth ?: error("Not configured")
+        when (purpose) {
+            Purpose.SIGN_IN -> firebase.signInWithCredential(credential).await()
+            Purpose.LINK -> {
+                check(firebase.currentUser?.uid == state.value.uid)
+                firebase.currentUser!!.linkWithCredential(credential).await()
+                firebase.currentUser!!.getIdToken(true).await()
+            }
+            Purpose.REAUTHENTICATE -> {
+                check(firebase.currentUser?.uid == state.value.uid)
+                firebase.currentUser!!.reauthenticate(credential).await()
+                firebase.currentUser!!.getIdToken(true).await()
+            }
+        }
+        val reauthenticated = purpose == Purpose.REAUTHENTICATE
+        purpose = Purpose.SIGN_IN
+        handleUser()
+        mutable.value = mutable.value.copy(reauthenticated = reauthenticated, busy = false)
+        if (state.value.uid != null) refreshAccess()
+    }
+    fun google(activity: ComponentActivity, link: Boolean = false, reauthenticate: Boolean = false) {
+        if (state.value.busy) return
         if (auth == null || context.getString(R.string.google_web_client_id).isBlank()) { unavailable(); return }
+        purpose = if (link) Purpose.LINK else if (reauthenticate) Purpose.REAUTHENTICATE else Purpose.SIGN_IN
         mutable.value = mutable.value.copy(busy = true, error = null)
         scope.launch {
             try {
@@ -77,75 +105,126 @@ internal class AccountStore(private val context: Context) {
                     GetCredentialRequest.Builder().addCredentialOption(option).build())
                 val credential = result.credential
                 check(credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
-                val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
-                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-            } catch (_: GetCredentialCancellationException) { mutable.value = mutable.value.copy(busy = false) }
+                accept(GoogleAuthProvider.getCredential(GoogleIdTokenCredential.createFrom(credential.data).idToken, null))
+            } catch (_: GetCredentialCancellationException) { cancelled() }
             catch (e: CancellationException) { throw e }
-            catch (_: Exception) { failed() }
+            catch (e: Exception) { failed(e) }
         }
     }
     @Suppress("DEPRECATION")
-    fun facebook(activity: ComponentActivity) {
-        if (mutable.value.busy) return
+    fun facebook(activity: ComponentActivity, link: Boolean = false, reauthenticate: Boolean = false) {
+        if (state.value.busy) return
         val appId = context.getString(R.string.facebook_app_id)
         val client = context.getString(R.string.facebook_client_token)
         if (auth == null || appId.isBlank() || client.isBlank()) { unavailable(); return }
+        purpose = if (link) Purpose.LINK else if (reauthenticate) Purpose.REAUTHENTICATE else Purpose.SIGN_IN
         mutable.value = mutable.value.copy(busy = true, error = null)
         runCatching {
-            FacebookSdk.setApplicationId(appId)
-            FacebookSdk.setClientToken(client)
-            FacebookSdk.setAutoLogAppEventsEnabled(false)
-            FacebookSdk.setAdvertiserIDCollectionEnabled(false)
+            FacebookSdk.setApplicationId(appId); FacebookSdk.setClientToken(client)
+            FacebookSdk.setAutoLogAppEventsEnabled(false); FacebookSdk.setAdvertiserIDCollectionEnabled(false)
             FacebookSdk.sdkInitialize(context.applicationContext)
             LoginManager.getInstance().registerCallback(callbackManager, object : FacebookCallback<LoginResult> {
-                override fun onSuccess(result: LoginResult) {
-                    scope.launch {
-                        try { auth.signInWithCredential(FacebookAuthProvider.getCredential(result.accessToken.token)).await() }
-                        catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { failed() }
-                    }
-                }
-                override fun onCancel() { mutable.value = mutable.value.copy(busy = false) }
-                override fun onError(error: FacebookException) { failed() }
+                override fun onSuccess(result: LoginResult) { scope.launch {
+                    try { accept(FacebookAuthProvider.getCredential(result.accessToken.token)) }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { failed(e) }
+                } }
+                override fun onCancel() = cancelled()
+                override fun onError(error: FacebookException) = failed(error)
             })
+            LoginManager.getInstance().logOut() // Force an explicit identity choice, including reauthentication.
             LoginManager.getInstance().logInWithReadPermissions(activity, listOf("public_profile", "email"))
-        }.onFailure { failed() }
+        }.onFailure { failed(it) }
     }
     suspend fun call(name: String, data: Map<String, Any> = emptyMap()): Map<*, *> {
         val uid = state.value.uid ?: error("Sign in required")
         return commerceMutex.withLock {
-            check(auth?.currentUser?.uid == uid && state.value.uid == uid)
+            check(auth?.currentUser?.uid == uid && state.value.uid == uid && AccountRouting.matches(context, uid))
             com.google.firebase.functions.FirebaseFunctions.getInstance("asia-southeast1")
                 .getHttpsCallable(name).call(data).await().data as Map<*, *>
         }
     }
     fun refreshAccess() {
         val uid = state.value.uid ?: return
-        scope.launch {
-            accessMutex.withLock {
-                try {
-                    val data = call("getAccess")
-                    if (state.value.uid != uid) return@withLock
-                    val serverNow = (data["serverNow"] as? Number)?.toLong() ?: return@withLock
-                    val until = (data["leaseUntil"] as? Number)?.toLong() ?: 0L
-                    val repo = (context.applicationContext as KinetraApp).repository
-                    repo.state.first { it.ready }
-                    repo.submit {
-                        if (state.value.ready && this@AccountStore.state.value.uid == uid)
-                            applyVerifiedMembership(if (data["active"] == true) until else 0L, serverNow)
-                    }
-                } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { /* Keep the existing bounded offline lease; tracking is unaffected. */ }
-            }
+        scope.launch { accessMutex.withLock {
+            try {
+                val repo = (context.applicationContext as KinetraApp).repository
+                repo.state.first { it.ready }
+                val started = repo.state.value.journalAccess?.trialStartedUtcMs
+                val data = if (started != null) call("startTrial", mapOf("firstWorkoutUtcMs" to started)) else call("getAccess")
+                if (state.value.uid == uid) repo.submit { if (this@AccountStore.state.value.uid == uid) applyServerAccess(data) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Keep the bounded verified grant. GPS never waits for commerce. */ }
+        } }
+    }
+    fun confirmSwitch(activity: ComponentActivity, adoptGuest: Boolean) {
+        val target = pendingUid
+        transition(activity) {
+            AccountRouting.select(context, target, adoptGuest)
         }
     }
-    fun signOut() {
-        auth?.signOut()
-        if (FacebookSdk.isInitialized()) LoginManager.getInstance().logOut()
-        // The diary stays on this device and retains its original account binding.
-        mutable.value = AccountState()
-        (context.applicationContext as KinetraApp).repository.submit { applyVerifiedMembership(0, System.currentTimeMillis()) }
+    fun cancelSwitch() {
+        auth?.signOut(); pendingUid = null
+        mutable.value = AccountState(pendingSwitch = !AccountRouting.isGuest(context), switchingToGuest = true)
     }
+    fun signOut(activity: ComponentActivity) {
+        transition(activity) {
+            auth?.signOut()
+            clearProviderSession(activity)
+            AccountRouting.select(context, null)
+        }
+    }
+    private fun transition(activity: ComponentActivity, action: suspend () -> Unit) {
+        if (state.value.busy) return
+        mutable.value = mutable.value.copy(busy = true, changingDiary = true, error = null)
+        scope.launch {
+            try {
+                val repo = (context.applicationContext as KinetraApp).repository
+                repo.state.first { it.ready }
+                check(repo.state.value.current == null && !WorkoutGpsOwnership.active)
+                AccountRouting.transitioning = true
+                local.kinetra.app.sharing.ShareExports.cancelAndClear(context)
+                withContext(Dispatchers.IO) { androidx.work.WorkManager.getInstance(context).cancelAllWork().result.get() }
+                context.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+                KinetraWidgets.clear(context)
+                action()
+                AccountRouting.restart(activity)
+            } catch (e: CancellationException) { AccountRouting.transitioning = false; throw e }
+            catch (e: Exception) { AccountRouting.transitioning = false; failed(e) }
+        }
+    }
+    fun deleteAccount(activity: ComponentActivity) {
+        val uid = state.value.uid ?: return
+        if (!state.value.reauthenticated) { mutable.value = mutable.value.copy(error = R.string.account_reauth_required); return }
+        transition(activity) {
+            val response = call("deleteAccount", mapOf("confirm" to true))
+            check(response["deleted"] == true)
+            AccountRouting.scheduleErase(context)
+            auth?.signOut()
+            clearProviderSession(activity)
+            AccountRouting.forget(context, uid)
+            AccountRouting.select(context, null)
+        }
+    }
+    private suspend fun clearProviderSession(activity: ComponentActivity) {
+        if (FacebookSdk.isInitialized()) LoginManager.getInstance().logOut()
+        try { CredentialManager.create(activity).clearCredentialState(androidx.credentials.ClearCredentialStateRequest()) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { /* Explicit account selection remains required on next sign-in. */ }
+    }
+    private fun cancelled() { purpose = Purpose.SIGN_IN; mutable.value = mutable.value.copy(busy = false) }
     private fun unavailable() { mutable.value = mutable.value.copy(error = R.string.auth_unavailable_body) }
-    private fun failed() { mutable.value = mutable.value.copy(busy = false, error = R.string.account_signin_failed) }
+    private fun failed(error: Throwable) {
+        purpose = Purpose.SIGN_IN
+        val message = when (error) {
+            is com.google.firebase.auth.FirebaseAuthUserCollisionException -> R.string.account_link_collision
+            is com.google.firebase.functions.FirebaseFunctionsException -> when ((error.details as? Map<*, *>)?.get("reason")) {
+                "reauthenticate" -> R.string.account_reauth_required
+                "deleting" -> R.string.account_delete_pending
+                else -> if (error.code == com.google.firebase.functions.FirebaseFunctionsException.Code.UNAUTHENTICATED) R.string.account_reauth_required else R.string.membership_error
+            }
+            else -> R.string.account_action_failed
+        }
+        mutable.value = mutable.value.copy(busy = false, changingDiary = false, error = message)
+    }
 }

@@ -52,9 +52,9 @@ class SharingLayoutTest {
         assertEquals(LocalDate.of(2028,2,29),recapPeriod(LocalDate.of(2028,2,12),false).to)
     }
     @Test fun widgetUsesSevenDaysAndTheConfiguredGoal() {
-        val stats=widgetStats(listOf(activity("old","2026-12-21"),activity("first","2026-12-22"),activity("today","2026-12-28"),activity("future","2026-12-29")),LocalDate.of(2026,12,28),17.5)
+        val stats=widgetStats(summarizeDashboard(listOf(activity("old","2026-12-21"),activity("first","2026-12-22"),activity("today","2026-12-28"),activity("future","2026-12-29")),"2026-12-28"),17.5)
         assertEquals(2,stats.sessions);assertEquals(2000.0,stats.distanceM,.001);assertEquals(180_000L,stats.durationMs!!);assertEquals(17.5,stats.goalKm!!,.001)
-        assertNull(widgetStats(listOf(activity("legacy","2026-12-28",null)),LocalDate.of(2026,12,28),null).durationMs)
+        assertNull(widgetStats(summarizeDashboard(listOf(activity("legacy","2026-12-28",null)),"2026-12-28"),null).durationMs)
     }
     @Test fun exportRequestsRejectTooManyFilesAndOversizedFrames() {
         assertThrows(IllegalArgumentException::class.java) { ExportSpec.parse(ExportSpec("originals",mediaIds=List(201){it.toString()}).json()) }

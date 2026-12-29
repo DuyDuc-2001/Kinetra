@@ -1,5 +1,6 @@
+use crate::analytics::local_day;
 use crate::*;
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::BTreeSet;
 
@@ -13,26 +14,6 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), CoreError> {
         page INTEGER NOT NULL, center_x REAL NOT NULL, center_y REAL NOT NULL,
         PRIMARY KEY(user_id,period,session_id,page));")?;
     Ok(())
-}
-
-fn local_day(state: &ActivitySnapshot) -> Result<String, CoreError> {
-    let instant = DateTime::<Utc>::from_timestamp_millis(state.started_utc_ms)
-        .ok_or(CoreError::InvalidInput)?;
-    // Java ZoneId may persist UTC/GMT or a fixed offset instead of an IANA name.
-    if let Ok(zone) = state.timezone_id.parse::<chrono_tz::Tz>() {
-        return Ok(instant.with_timezone(&zone).date_naive().to_string());
-    }
-    let name = state
-        .timezone_id
-        .trim_start_matches("GMT")
-        .trim_start_matches("UTC");
-    if name.is_empty() || name == "Z" {
-        return Ok(instant.date_naive().to_string());
-    }
-    if let Ok(offset) = name.parse::<chrono::FixedOffset>() {
-        return Ok(instant.with_timezone(&offset).date_naive().to_string());
-    }
-    Err(CoreError::InvalidInput) // Do not silently assign an unknown zone to the wrong day.
 }
 
 impl ActivityCore {
@@ -59,7 +40,7 @@ impl ActivityCore {
             vec![]
         };
         Ok(ShareSnapshot {
-            local_day: local_day(&state)?,
+            local_day: local_day(&state)?.to_string(),
             session_id: state.session_id,
             started_utc_ms: state.started_utc_ms,
             timezone_id: state.timezone_id,
