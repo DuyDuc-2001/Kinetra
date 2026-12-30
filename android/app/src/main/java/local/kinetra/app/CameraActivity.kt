@@ -418,7 +418,7 @@ private fun PendingCaptureReview(repository: ActivityRepository, item: MediaItem
         Box(Modifier.fillMaxWidth().aspectRatio(358f / 448f).clip(RoundedCornerShape(44.dp)).background(Color.Black),
             contentAlignment = Alignment.Center) {
             photo?.let { Image(it.asImageBitmap(), tr(R.string.ui_new_photo_4aa4cc), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            if (player != null) AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } },
+            if (player != null) AndroidView(factory = { (android.view.LayoutInflater.from(it).inflate(R.layout.media_video_player, null, false) as PlayerView).apply { this.player = player; useController = true } },
                 update = { it.player = player }, modifier = Modifier.fillMaxSize())
             if (photo == null && player == null) {
                 if (item.kind == MediaKind.PHOTO) CircularProgressIndicator(color = Color.White)

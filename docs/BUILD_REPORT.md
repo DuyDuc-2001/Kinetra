@@ -1,3 +1,26 @@
+# Build tích lũy theo yêu cầu — 30/12/2026
+
+> **APK mới nhất: 30/12/2026 15:07 (UTC+7)** — build thành công trong 56 giây, 38 tasks (12 executed/26 up-to-date). Đã bao gồm UI Audio mới, header VI/EN/chuông, bỏ Thiết lập, notification PUBLIC và native compact/expanded/Chronometer/actions/saved routing.
+>
+> File: `android/app/build/outputs/apk/debug/app-debug.apk`; **61.498.387 byte**; SHA-256 `9f3f2501f45339f6a169973f0457bacbc3f2b32b1a9f51d920c913993443d70e`. Chữ ký APK v2 và zipalign 16 KiB pass. **11 Android JVM tests pass** (8 policy + 3 Robolectric/RemoteViews, SDK 35); log `.tools/notification-tests.log`. Chưa cài/thử trên điện thoại, chưa nghiệm thu lock screen/OEM; T13/T14 chưa DONE. Không commit/push.
+
+## Bản build trước (lịch sử)
+
+
+`:app:assembleDebug` **BUILD SUCCESSFUL**, lần cuối 42 giây, 38 task (16 thực thi/22 up-to-date). Baseline Git `6939f62` cộng các source changes tích lũy chưa commit. Rust host/ARM64/x86_64 và UniFFI được sinh/build trong lượt này; phần Kotlin, resources và APK đều biên dịch/đóng gói thành công.
+
+- APK chuẩn: `android/app/build/outputs/apk/debug/app-debug.apk` — **61.482.801 byte** (~58,63 MiB).
+- SHA-256: `fa035a28eb10cd5ceefe58ec27a48475261ae24609cc98be1fdf434a35b8e8b0`.
+- App ID giữ `local.kinetra.dev`, version `0.1.0` / code `1`; debug signing hiện có. APK chứa Rust cho `arm64-v8a` và `x86_64`.
+- `apksigner verify`: exit 0; `zipalign -c -P 16 4`: exit 0. Metadata output đã kiểm tra. Không cài app hoặc ghi đè dữ liệu điện thoại.
+- Bao gồm toàn bộ source tích lũy: Rust analytics/calendar/trial và account/commerce foundation; Fused Location + GPS fallback, raw display marker/camera tween; Calendar Tuần/Tháng và ảnh tuần lớn; ON/OFF và Thử giọng trong dialog; bỏ menu Widget ở Cá nhân; bỏ secure flags Story/Recap/Export; video TextureView; popup hồ sơ gọn và icon sửa avatar.
+- Compiler/build fixes: import `java.util.Properties` tường minh trong Gradle để tránh tên extension `java` che namespace; pin Firebase BoM **34.18.0** vì BoM 35.3.0 chọn Auth 25.0.0 có metadata Kotlin 2.4 không tương thích compiler 2.2. Không dùng cờ bỏ kiểm tra metadata. Đã tải dependency thiếu qua proxy môi trường và truststore TLS hệ thống; không lưu proxy/secret vào source.
+- Warning còn lại: system bar colors/onActivityResult deprecated, tên callback MapLibre; native strip giữ nguyên `libdatastore_shared_counter.so`/`libkinetra_core.so`; thiếu ktlint chỉ làm bỏ auto-format binding. Các warning này không chặn build.
+- Lượt này không chạy Gradle unit/Compose test/lint hoặc test thiết bị. Các test host trước đó không tự trở thành test SDK thật. Google/Facebook/Play/backend thật vẫn thiếu cấu hình/kiểm chứng như T10; APK pass không hoàn tất T01/T13/T14/T15 hoặc các cổng release.
+- Log: `.tools/apk-current-build.log`. Các báo cáo source review trước ghi “chưa compile/build” là trạng thái lịch sử; source được đóng gói ở APK/hash này đã compile, còn hành vi/device acceptance chưa đạt.
+
+---
+
 # Build tích lũy: media, bản đồ, GPS trước Start, hồ sơ và icon — 29/12/2026
 
 `:app:assembleDebug --offline` **BUILD SUCCESSFUL ngay lần đầu**: 16 giây; 38 task, 12 chạy/26 up-to-date. Rust/native không đổi và được dùng lại từ build trước. Toàn bộ nguồn Android mới và tài nguyên song ngữ/icon PNG đã biên dịch, đóng gói.

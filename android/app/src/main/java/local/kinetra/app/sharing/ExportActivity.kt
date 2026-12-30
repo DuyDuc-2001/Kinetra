@@ -5,7 +5,6 @@ import local.kinetra.app.tr
 
 import android.os.Bundle
 import android.provider.DocumentsContract
-import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -54,7 +53,6 @@ class ExportActivity: local.kinetra.app.LocalizedActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         job=intent.getStringExtra("job") ?: run { finish();return }
         lifecycleScope.launch {
             runCatching {

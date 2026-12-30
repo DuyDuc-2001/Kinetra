@@ -1,0 +1,24 @@
+<resources>
+    <string name="notice_active">In progress</string>
+    <string name="notice_completed">Completed</string>
+    <string name="notice_weak">Weak GPS</string>
+    <string name="notice_lost">GPS lost</string>
+    <string name="notice_acquiring">Acquiring GPS</string>
+    <string name="notice_status_gps">%1$s · %2$s</string>
+    <string name="notice_distance">Distance</string>
+    <string name="notice_active_time">Workout time</string>
+    <string name="notice_pace">Avg pace</string>
+    <string name="notice_speed">Speed</string>
+    <string name="notice_current_speed">Current speed</string>
+    <string name="notice_average_speed">Average speed</string>
+    <string name="notice_kcal">Estimated kcal</string>
+    <string name="notice_moving">Moving %1$s</string>
+    <string name="notice_paused">Paused %1$s</string>
+    <string name="notice_open">Open Kinetra</string>
+    <string name="notice_open_saved">View workout</string>
+    <string name="notice_summary">%1$s km · %2$s · %3$s %4$s</string>
+    <string name="notice_access_app">Workout notifications are disabled. Allow Kinetra notifications in Settings to see your stats in the notification drawer and on the lock screen.</string>
+    <string name="notice_access_channel">The workout notification channel is disabled. You can enable it in Settings; your workout continues.</string>
+    <string name="notice_access_lock">Android is restricting notification content on the lock screen. Check the workout notification display settings.</string>
+    <string name="notice_settings">Notification settings</string>
+</resources>

@@ -1,6 +1,10 @@
 package local.kinetra.app.ui
 
 import local.kinetra.app.tr
+import local.kinetra.app.SetupGpsFix
+import android.animation.ValueAnimator
+import android.os.SystemClock
+import android.view.animation.LinearInterpolator
 
 import kotlinx.coroutines.delay
 import android.content.ComponentCallbacks
@@ -48,9 +52,11 @@ private enum class MapLoadState { Loading, Ready, Failed }
 
 @Composable
 fun RouteMap(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: Boolean = true,
-    emptyLabel: String = tr(R.string.ui_waiting_for_a_gps_route_736e66), cameraKey: String? = null) {
+    emptyLabel: String = tr(R.string.ui_waiting_for_a_gps_route_736e66), cameraKey: String? = null,
+    liveFix: SetupGpsFix? = null, followLatest: Boolean = false) {
     if (!LocalNativeMapsEnabled.current || LocalInspectionMode.current) {
-        RouteFallback(points, modifier, showHint, emptyLabel)
+        RouteFallback(if (points.isEmpty() && liveFix != null) listOf(RoutePoint(liveFix.latitude, liveFix.longitude, 0L, liveFix.elapsedMs)) else points,
+            modifier, showHint, emptyLabel)
         return
     }
     val context = LocalContext.current
@@ -93,12 +99,13 @@ fun RouteMap(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: 
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (controller == null || state != MapLoadState.Ready) {
-            RouteFallback(points, Modifier.fillMaxSize(), emptyLabel = emptyLabel)
+            RouteFallback(if (points.isEmpty() && liveFix != null) listOf(RoutePoint(liveFix.latitude, liveFix.longitude, 0L, liveFix.elapsedMs)) else points,
+                Modifier.fillMaxSize(), emptyLabel = emptyLabel)
         }
         if (controller != null) AndroidView(
             factory = { controller.view },
             modifier = Modifier.fillMaxSize().alpha(if (controller.styleReady && state != MapLoadState.Failed) 1f else 0f),
-            update = { controller.update(points, dark, cameraKey, retry) },
+            update = { controller.update(points, dark, cameraKey, retry, liveFix, followLatest) },
         )
         if (controller == null || state != MapLoadState.Ready) {
             Surface(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 24.dp),
@@ -110,14 +117,14 @@ fun RouteMap(points: List<RoutePoint>, modifier: Modifier = Modifier, showHint: 
                 }
             }
         }
-        if (controller != null && state == MapLoadState.Ready && points.isNotEmpty()) {
+        if (controller != null && state == MapLoadState.Ready && (points.isNotEmpty() || liveFix != null)) {
             IconButton(onClick = controller::recenter, modifier = Modifier.align(Alignment.CenterEnd).padding(4.dp)) {
                 Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .9f)) {
                     Glyph(R.drawable.ic_navigation, tr(R.string.ui_return_to_gps_route_485342), Modifier.padding(7.dp).size(17.dp), MaterialTheme.colorScheme.primary)
                 }
             }
         }
-        if (controller != null && state == MapLoadState.Ready && points.isEmpty()) {
+        if (controller != null && state == MapLoadState.Ready && points.isEmpty() && liveFix == null) {
             Surface(Modifier.align(Alignment.Center).padding(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .9f),
                 shape = RoundedCornerShape(12.dp)) {
                 Text(emptyLabel, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
@@ -144,6 +151,12 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
     private var resumed = false
     private var hasFramedRoute = false
     private var generation = 0
+    private var liveFix: SetupGpsFix? = null
+    private var displayedFix: SetupGpsFix? = null
+    private var renderedFix: SetupGpsFix? = null
+    private var positionAnimator: ValueAnimator? = null
+    private var followLatest = false
+    private var stale = false
 
     init {
         MapLibre.getInstance(context.applicationContext)
@@ -178,20 +191,29 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
         }
     }
 
-    fun update(next: List<RoutePoint>, dark: Boolean, key: String?, retry: Int) {
+    fun update(next: List<RoutePoint>, dark: Boolean, key: String?, retry: Int,
+        fix: SetupGpsFix?, follow: Boolean) {
         if (destroyed) return
         if (key != cameraKey || next.size < points.size) {
             cameraKey = key
             userMoved = false
             hasFramedRoute = false
+            positionAnimator?.cancel()
+            displayedFix = null
+            renderedFix = null
+            renderedPoints = null
         }
         points = next
+        liveFix = fix
+        followLatest = follow
+        stale = fix?.let { displayFixIsStale(it, SystemClock.elapsedRealtime()) } ?: false
         val desiredStyle = dark to retry
         if (styleKey != desiredStyle) {
             styleKey = desiredStyle
             map?.let { loadStyle(dark) }
         }
         renderRoute()
+        renderLivePosition()
     }
 
     private fun loadStyle(dark: Boolean) {
@@ -200,6 +222,8 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
         style = null
         styleReady = false
         renderedPoints = null
+        renderedFix = null
+        positionAnimator?.cancel()
         onState(MapLoadState.Loading)
         val url = if (dark) DARK_MAP_STYLE else LIGHT_MAP_STYLE
         current.setStyle(Style.Builder().fromUri(url)) { loaded ->
@@ -208,6 +232,7 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
                 installRouteLayers(loaded)
                 styleReady = true
                 renderRoute()
+                renderLivePosition()
                 onState(MapLoadState.Ready)
             }
         }
@@ -235,15 +260,70 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
         val valid = points.mapNotNull { it.mapPoint() }
         loaded.getSourceAs<GeoJsonSource>(ROUTE)?.setGeoJson(routeLineFeatures(points))
         loaded.getSourceAs<GeoJsonSource>(START)?.setGeoJson(pointFeatures(valid.firstOrNull()))
-        loaded.getSourceAs<GeoJsonSource>(END)?.setGeoJson(pointFeatures(valid.lastOrNull()))
+        if (liveFix == null) loaded.getSourceAs<GeoJsonSource>(END)?.setGeoJson(pointFeatures(valid.lastOrNull()))
         renderedPoints = points
-        if (!userMoved) fitRoute()
+        if (!userMoved && liveFix == null) fitRoute()
+    }
+
+    private fun renderLivePosition() {
+        val loaded = style ?: return
+        val raw = liveFix ?: return
+        val target = stableDisplayTarget(displayedFix, raw)
+        val color = if (stale) "#9298A8" else "#1263FA"
+        loaded.getLayerAs<CircleLayer>("route-end")?.setProperties(circleColor(color))
+        loaded.getLayerAs<CircleLayer>("route-end-halo")?.setProperties(circleColor(color))
+        if (renderedFix == raw) return
+        val previous = renderedFix
+        renderedFix = raw
+        positionAnimator?.cancel()
+        val from = displayedFix
+        if (resumed && from != null && animateDisplayPosition(previous, target, SystemClock.elapsedRealtime())) {
+            positionAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 700L
+                interpolator = LinearInterpolator()
+                addUpdateListener { animation ->
+                    if (!destroyed && style === loaded) {
+                        val fraction = animation.animatedValue as Float
+                        drawPosition(target.copy(
+                            latitude = from.latitude + (target.latitude - from.latitude) * fraction,
+                            longitude = displayLongitude(from.longitude, target.longitude, fraction.toDouble()),
+                        ))
+                    }
+                }
+                start()
+            }
+        } else drawPosition(target)
+        if (followLatest && !userMoved) followPosition(target, animateDisplayPosition(previous, target, SystemClock.elapsedRealtime()))
+    }
+
+    private fun drawPosition(fix: SetupGpsFix) {
+        displayedFix = fix
+        val point = RoutePoint(fix.latitude, fix.longitude, 0L, fix.elapsedMs).mapPoint()
+        style?.getSourceAs<GeoJsonSource>(END)?.setGeoJson(pointFeatures(point))
+        val current = map ?: return
+        val metersPerPixel = current.projection.getMetersPerPixelAtLatitude(fix.latitude)
+        val radius = (fix.accuracyM / metersPerPixel).toFloat().coerceIn(16f, 200f)
+        style?.getLayerAs<CircleLayer>("route-end-halo")?.setProperties(circleRadius(radius))
+    }
+
+    private fun followPosition(fix: SetupGpsFix, animate: Boolean) {
+        val current = map ?: return
+        val camera = CameraPosition.Builder(current.cameraPosition)
+            .target(LatLng(fix.latitude.coerceIn(-85.05112878, 85.05112878), fix.longitude))
+            .apply { if (!hasFramedRoute) zoom(16.5) }.build()
+        hasFramedRoute = true
+        val update = CameraUpdateFactory.newCameraPosition(camera)
+        if (animate && resumed) current.easeCamera(update, 700) else current.moveCamera(update)
     }
 
     fun recenter() { userMoved = false; fitRoute() }
 
     private fun fitRoute() {
         val current = map ?: return
+        if (followLatest && liveFix != null) {
+            followPosition(liveFix!!, false)
+            return
+        }
         val coordinates = points.mapNotNull { it.mapPoint() }.map { LatLng(it.latitude(), it.longitude()) }
         if (coordinates.isEmpty()) {
             if (!hasFramedRoute) {
@@ -272,10 +352,14 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
         if (state == Lifecycle.State.DESTROYED) { destroy(); return }
         val shouldStart = state.isAtLeast(Lifecycle.State.STARTED)
         val shouldResume = state.isAtLeast(Lifecycle.State.RESUMED)
-        if (!shouldResume && resumed) { view.onPause(); resumed = false }
+        if (!shouldResume && resumed) { positionAnimator?.cancel(); map?.cancelTransitions(); view.onPause(); resumed = false }
         if (!shouldStart && started) { view.onStop(); started = false }
         if (shouldStart && !started) { view.onStart(); started = true }
-        if (shouldResume && !resumed) { view.onResume(); resumed = true }
+        if (shouldResume && !resumed) {
+            view.onResume(); resumed = true
+            renderedFix = null
+            renderLivePosition()
+        }
     }
 
     fun lowMemory() { if (!destroyed) view.onLowMemory() }
@@ -284,6 +368,8 @@ private class StreetMapController(context: Context, private val onState: (MapLoa
         if (resumed) view.onPause()
         if (started) view.onStop()
         destroyed = true
+        positionAnimator?.cancel()
+        positionAnimator = null
         view.onDestroy()
         map = null
         style = null

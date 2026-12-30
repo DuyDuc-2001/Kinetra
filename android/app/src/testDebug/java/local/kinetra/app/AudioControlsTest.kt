@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -21,26 +22,32 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w360dp-h800dp-mdpi", application = Application::class)
 class AudioControlsTest {
     @get:Rule val compose = createEmptyComposeRule()
-    @Test fun directSwitchTogglesWithoutOpeningOptionsAndGearKeepsState() {
+    @Test fun navigationRowOpensOptionsWithoutTogglingAndReflectsSavedState() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         var options = 0
-        var toggles = 0
+        val enabled = mutableStateOf(false)
         ActivityScenario.launch<UiPreviewActivity>(Intent(context, UiPreviewActivity::class.java)
             .putExtra("screen", "layout-test").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).use { scenario ->
             scenario.onActivity { activity -> activity.setContent {
                 KinetraTheme(true) {
-                    var enabled by remember { mutableStateOf(false) }
-                    AudioCoachSettingsRow(enabled, { enabled = it; toggles++ }, { options++ })
+                    AudioCoachSettingsRow(enabled.value, { options++ })
                 }
             } }
-            val control = compose.onNodeWithContentDescription(tr(R.string.ui_audio_coach_502add))
-            control.assertIsOff().performClick().assertIsOn()
-            assertEquals(1, toggles)
-            assertEquals(0, options)
-            compose.onNodeWithContentDescription(tr(R.string.audio_options)).performClick()
+            compose.onNodeWithText(tr(R.string.ui_off_9e1f61)).assertDoesNotExist()
+            compose.onNodeWithText(tr(R.string.ui_audio_coach_502add)).assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, tr(R.string.ui_off_9e1f61)))
+            compose.onNodeWithText(tr(R.string.ui_audio_coach_502add)).performClick()
             assertEquals(1, options)
-            control.assertIsOn().performClick().assertIsOff()
-            assertEquals(2, toggles)
+            assertEquals(false, enabled.value)
+            compose.onAllNodes(isToggleable()).assertCountEquals(0)
+            compose.onNodeWithContentDescription(tr(R.string.audio_options)).assertDoesNotExist()
+            compose.runOnIdle { enabled.value = true }
+            compose.onNodeWithText(tr(R.string.ui_every_1_km_on_d03062)).assertDoesNotExist()
+            compose.onNodeWithText(tr(R.string.ui_audio_coach_502add)).assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, tr(R.string.ui_on_9ee3f8)))
+            compose.onNodeWithText(tr(R.string.ui_audio_coach_502add)).performClick()
+            assertEquals(2, options)
+            assertEquals(true, enabled.value)
         }
     }
 }

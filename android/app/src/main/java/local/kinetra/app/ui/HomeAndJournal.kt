@@ -63,7 +63,7 @@ internal fun summaryValues(s: ActivitySnapshot) = listOf(
             }
         }
         RoundAction(if (dark) R.drawable.ic_sun else R.drawable.ic_moon, tr(R.string.ui_toggle_light_dark_theme_9db5a5), onTheme)
-        RoundAction(R.drawable.ic_bell, tr(R.string.ui_notification_settings_3d6d86), onNotifications)
+        RoundAction(R.drawable.ic_bell, tr(R.string.notification_center_title), onNotifications)
     }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(
         Brush.linearGradient(listOf(Color(0xFF145FFA), Color(0xFF0756DA), Color(0xFF053A9E))))) {

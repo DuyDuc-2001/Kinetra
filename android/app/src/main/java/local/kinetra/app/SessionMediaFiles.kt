@@ -61,8 +61,8 @@ internal class SessionMediaFiles(private val context: Context) {
         duration
     }
 
-    suspend fun readThumbnail(item: MediaItem): Bitmap? = withContext(Dispatchers.IO) {
-        runCatching { BitmapFactory.decodeFile(thumbnail(item).absolutePath, BitmapFactory.Options().apply { inSampleSize = 4 }) }.getOrNull()
+    suspend fun readThumbnail(item: MediaItem, large: Boolean = false): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching { BitmapFactory.decodeFile(thumbnail(item).absolutePath, BitmapFactory.Options().apply { inSampleSize = if (large) 1 else 4 }) }.getOrNull()
     }
     suspend fun readPhoto(item: MediaItem): Bitmap? = withContext(Dispatchers.IO) {
         runCatching { decodePhoto(original(item), 2048) }.getOrNull()

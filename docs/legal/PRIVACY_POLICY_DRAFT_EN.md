@@ -4,6 +4,8 @@ Operator: [LEGAL NAME/ADDRESS]. Privacy and deletion contact: [EMAIL/URL]. Effec
 
 Kinetra stores workout GPS, metrics, photos, videos, notes and avatar in a device-local diary. Background location supports recording; camera and microphone support user-requested captures. Signing in does not upload that diary to the commerce backend. Each account has a separate storage namespace; adopting a guest diary requires explicit choice.
 
+On devices with Google Play services, Kinetra requests high-accuracy updates from the Fused Location Provider, which may combine GPS and other system location sources according to device settings. System GPS is the fallback. Google’s processing is subject to its policies; review the SDK and Data safety disclosures before release. This integration does not upload workout routes to Kinetra’s commerce backend.
+
 Google/Facebook and Firebase handle identity. The commerce backend processes Firebase UID, provider identity hashes for trial eligibility, Google Play purchase tokens/product/status/expiry and Family membership/invitations. Google Play processes payment methods; Kinetra does not collect the buyer's card/bank details. Family shares Premium access, not another member's diary.
 
 Map providers may receive IP and tile/view-region requests. Android Geocoder may send coordinates to its provider to resolve a region. Files you choose to share are processed by the receiving app under its own policy. Facebook automatic app-event logging and advertiser-ID collection are disabled in this source; verify the final SDK inventory and store disclosures before release.

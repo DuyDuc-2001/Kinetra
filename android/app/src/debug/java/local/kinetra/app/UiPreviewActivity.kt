@@ -56,8 +56,8 @@ class UiPreviewActivity : LocalizedActivity() {
                             "record" -> RecordScreen(Sport.RUNNING, 0, {}, {}, {}, {}, false, {})
                             "summary" -> DetailScreen(history.first(), route, {}, {})
                             "insights" -> InsightsScreen(dashboard, today, {}, {})
-                            "profile" -> ProfileScreen(dark, if (dark) "dark" else "light", false,
-                                {}, {}, {}, 0L, {}, {}, false, {}, {}, {}, {})
+                            "profile" -> ProfileScreen(dark,
+                                {}, 0L, {}, {}, false, {}, {}, {}, {})
                             "calendar" -> CalendarIntroScreen({})
                             else -> HomeScreen(history, route,35.0,today,{}, {},dark,{}, {}, {}, {}, {}, {}, {},displayName = "Duy Đức",greetingHour = 9, summary = dashboard)
                         }

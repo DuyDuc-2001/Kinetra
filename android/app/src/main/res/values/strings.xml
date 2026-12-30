@@ -142,7 +142,7 @@
     <string name="ui_cancel_export_7d22fc">"Cancel export"</string>
     <string name="ui_cancel_countdown_702ce7">"Cancel countdown"</string>
     <string name="ui_estimated_kcal_29c111">"Estimated kcal"</string>
-    <string name="ui_while_running_or_walking_kinetra_announces_dista_8aa0fd">"While running or walking, Kinetra announces distance and current pace at each kilometre. While cycling, it announces distance and current speed."</string>
+    <string name="ui_while_running_or_walking_kinetra_announces_dista_8aa0fd">"While running or walking, Kinetra announces distance and current pace every kilometre.\n\nWhile cycling, it announces distance and current speed every kilometre."</string>
     <string name="ui_map_storage_limit_reached_delete_older_areas_or_f926e8">"Map storage limit reached. Delete older areas or increase the limit below."</string>
     <string name="ui_map_storage_is_full_increase_the_limit_or_delete_6ef0f8">"Map storage is full. Increase the limit or delete older areas, then Resume."</string>
     <string name="ui_next_moment_96d4ec">"Next moment"</string>
@@ -536,4 +536,13 @@
     <string name="membership_expired">Expired or revoked</string>
     <string name="account_delete_pending">Account deletion is in progress. Retry later or manage renewal directly in Google Play.</string>
     <string name="membership_plan_expiry">Access until: %1$s</string>
+    <string name="calendar_week_range">%1$s – %2$s</string>
+    <string name="calendar_previous_week">Previous week</string>
+    <string name="calendar_next_week">Next week</string>
+    <string name="calendar_workouts_week">Workouts this week</string>
+    <string name="calendar_no_checkin">No check-in photo</string>
+    <string name="audio_enable">Turn on</string>
+    <string name="audio_disable">Turn off</string>
+    <string name="notification_center_title">Notifications</string>
+    <string name="notification_center_empty">No notifications yet. App updates and running events will be added here.</string>
 </resources>

@@ -1,7 +1,6 @@
 package local.kinetra.app
 
 import android.content.Intent
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -34,6 +33,8 @@ internal fun KinetraAppScreen(
     widgetRequest: String? = null, clearWidgetRequest: () -> Unit = {},
     showLocationPrompt: Boolean = false, dismissLocationPrompt: () -> Unit = {},
     openLocationSettings: () -> Unit = {}, requestPreviewPermission: () -> Unit = {}, locationRefresh: Int = 0,
+    savedSessionRequest: String? = null, clearSavedSessionRequest: () -> Unit = {},
+    openWorkoutRequest: String? = null, clearOpenWorkoutRequest: () -> Unit = {},
 ) {
     val state by repository.state.collectAsState()
     val actions = rememberCoroutineScope()
@@ -64,7 +65,6 @@ internal fun KinetraAppScreen(
     var locked by rememberSaveable { mutableStateOf(false) }
     var countdown by rememberSaveable { mutableIntStateOf(0) }
     var startRevision by remember { mutableIntStateOf(0) }
-    var privateNotice by remember { mutableStateOf(settings.getBoolean("privateNotification", false)) }
     var weeklyGoal by remember { mutableStateOf(settings.getString("weeklyGoalKm", null)?.toDoubleOrNull()) }
     var goalEditor by remember { mutableStateOf(false) }
     var goalText by remember { mutableStateOf("") }
@@ -142,15 +142,11 @@ internal fun KinetraAppScreen(
         if (routeActivity?.distanceM == 0.0 && routeActivity.movingMs == 0L) rawRoute.take(1) else rawRoute
     }
     fun unavailable(title: String) {
-        if(title=="Widget") {
-            val manager=android.appwidget.AppWidgetManager.getInstance(context)
-            if(manager.isRequestPinAppWidgetSupported)manager.requestPinAppWidget(android.content.ComponentName(context,KinetraWidgetProvider::class.java),null,null)
-            else info="Widget" to tr(R.string.ui_touch_and_hold_your_home_screen_open_widgets_and_8a4c51)
-            return
-        }
         info = title to tr(R.string.ui_this_feature_is_still_in_development_you_can_kee_579d5e) }
     fun showHistory(date: LocalDate? = null) { historyVisible = true; historyDate = date?.toString(); selectedId = null }
-    fun openNotifications() { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
+    fun openNotifications() {
+        info = tr(R.string.notification_center_title) to tr(R.string.notification_center_empty)
+    }
     fun changeTheme(value: String) { theme = value; settings.edit().putString("theme", value).apply() }
     fun cancelWorkoutStart() { startRevision++; countdown = 0 }
     fun isWorkoutSetupVisible() = state.ready && tab == 2 && selectedId == null && !historyVisible && !offlineMapsVisible && repository.state.value.current == null
@@ -217,6 +213,21 @@ internal fun KinetraAppScreen(
             clearWidgetRequest()
         }
     }
+    LaunchedEffect(savedSessionRequest, state.ready) {
+        if (state.ready && savedSessionRequest != null) {
+            if (state.history.any { it.sessionId == savedSessionRequest }) {
+                cancelWorkoutStart()
+                tab = 0; historyVisible = false; offlineMapsVisible = false; selectedId = savedSessionRequest
+            }
+            clearSavedSessionRequest()
+        }
+    }
+    LaunchedEffect(openWorkoutRequest, state.ready) {
+        if (state.ready && openWorkoutRequest != null) {
+            if (current?.sessionId == openWorkoutRequest) navigateTab(2)
+            clearOpenWorkoutRequest()
+        }
+    }
     LaunchedEffect(finishRequest, current?.sessionId, state.ready) {
         if (state.ready && finishRequest != null) {
             if (finishRequest == current?.sessionId && current.phase != Phase.RECORDING) {
@@ -239,6 +250,13 @@ internal fun KinetraAppScreen(
     KinetraTheme(dark) {
         if (live) {
             LiveScreen(current, route, state.recovery, locked, state.error,
+                liveFix = state.liveFix, locationWarning = state.locationWarning,
+                notificationWarning = state.workoutNotificationWarning,
+                onNotificationSettings = {
+                    runCatching { context.startActivity(WorkoutNotifications.settingsIntent(context)) }
+                        .onFailure { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)) } }
+                },
                 onBack = { tab = 0 }, onLock = { locked = !locked },
                 onPauseResume = {
                     if (current.phase == Phase.RECORDING) send(TrackingService.PAUSE, current.sessionId, null)
@@ -279,20 +297,18 @@ internal fun KinetraAppScreen(
                     tab == 2 -> RecordScreen(sport, countdown, onSport = { cancelWorkoutStart(); sport = it }, onStart = ::requestWorkoutStart,
                         onCancel = ::cancelWorkoutStart, onMaps = { cancelWorkoutStart(); offlineMapsVisible = true },
                         audioEnabled = audioEnabled, onAudio = { audioSettingsVisible = true },
-                        preview = setupGps, onEnableLocation = openLocationSettings, onRequestLocationPermission = requestPreviewPermission,
-                        onAudioEnabledChange = ::setAudioEnabled)
+                        preview = setupGps, onEnableLocation = openLocationSettings, onRequestLocationPermission = requestPreviewPermission)
                     tab == 1 -> PhotoCalendarScreen(repository, state.journalAccess, state.mediaRevision, onSelect = { selectedId = it.sessionId }, onHistory = { showHistory() })
                     tab == 3 -> InsightsScreen(dashboard, summaryDay, onHistory = { showHistory() }, onRecords = { unavailable(tr(R.string.ui_personal_records_68c9e7)) },onRecap={context.startActivity(Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java).putExtra("mode","recap"))})
-                    tab == 4 -> ProfileScreen(dark, theme, privateNotice,
-                        onThemeToggle = { changeTheme(if (dark) "light" else "dark") }, onTheme = ::changeTheme,
-                        onPrivateNotice = { privateNotice = it; settings.edit().putBoolean("privateNotification", it).apply() },
+                    tab == 4 -> ProfileScreen(dark,
+                        onThemeToggle = { changeTheme(if (dark) "light" else "dark") },
                         avatarRevision = avatarRevision, onEditProfile = { profileEditorVisible = true },
                         onOfflineMaps = { offlineMapsVisible = true },
                         audioEnabled = audioEnabled, onAudio = { audioSettingsVisible = true },
                         onHistory = { showHistory() }, onFeature = { title ->
                             if (title == tr(R.string.ui_membership_74d02d)) membershipVisible = true else unavailable(title)
-                        }, onAccount = { membershipVisible = true }, onLicenses = { licenses = true },
-                        displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) }, onAudioEnabledChange = ::setAudioEnabled)
+                        }, onAccount = { membershipVisible = true }, onLicenses = { licenses = true }, onNotifications = ::openNotifications,
+                        displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) })
                 }
             }
         }
@@ -331,17 +347,17 @@ internal fun KinetraAppScreen(
         if (audioSettingsVisible) {
             AlertDialog(
                 onDismissRequest = { audioSettingsVisible = false },
-                title = { Text(tr(R.string.ui_audio_coach_502add)) },
+                title = {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Glyph(if (audioEnabled) R.drawable.ic_volume2 else R.drawable.ic_volume_x,
+                            tr(if (audioEnabled) R.string.ui_on_9ee3f8 else R.string.ui_off_9e1f61),
+                            Modifier.size(24.dp), MaterialTheme.colorScheme.primary)
+                        Text(tr(R.string.ui_audio_coach_502add))
+                    }
+                },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(tr(R.string.ui_kilometre_announcements_f5be6a))
-                                Text(if (audioEnabled) tr(R.string.ui_on_9ee3f8) else tr(R.string.ui_off_9e1f61),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
                         Text(
                             tr(R.string.ui_while_running_or_walking_kinetra_announces_dista_8aa0fd),
                             style = MaterialTheme.typography.bodySmall,
@@ -355,10 +371,14 @@ internal fun KinetraAppScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { audioSettingsVisible = false }) { Text(tr(R.string.done)) }
+                    TextButton(onClick = { setAudioEnabled(!audioEnabled) }) {
+                        Text(tr(if (audioEnabled) R.string.audio_disable else R.string.audio_enable))
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { KilometerAudioCoach.preview(context) }) { Text(tr(R.string.ui_test_voice_b1d509)) }
+                    IconButton(onClick = { KilometerAudioCoach.preview(context) }, modifier = Modifier.size(48.dp)) {
+                        Glyph(R.drawable.ic_mic, tr(R.string.ui_test_voice_b1d509), Modifier.size(24.dp), MaterialTheme.colorScheme.primary)
+                    }
                 },
             )
         }

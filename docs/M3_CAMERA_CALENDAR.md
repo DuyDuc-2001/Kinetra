@@ -1,5 +1,17 @@
 # M3 Camera và Calendar ảnh — mã nguồn, chưa build
 
+> **Cập nhật source 30/12/2026 — T13:** user chọn giữ cả Tuần/Tháng. Các ghi chú lịch chỉ tháng bên dưới là lịch sử. Bản mới chưa compile/kiểm thử Android; backlog nghiệm thu nằm trong [KINETRA_EXECUTION_PLAN.md](../KINETRA_EXECUTION_PLAN.md).
+
+## Calendar Tuần / Tháng — thay đổi mới
+
+- Nút Tuần/Tháng đặt ngay trong Calendar, ghi nhớ trong settings của namespace account; lần đầu mặc định Tuần. Giữ ngày chọn khi chuyển chế độ; Hôm nay và tiêu đề chọn năm vẫn hoạt động. Mũi tên chuyển đúng tuần hoặc tháng tương ứng.
+- Tuần là T2–CN, gồm đủ ngày giao tháng/giao năm, ảnh bìa ô vuông hai cột. Chế độ đơn giản vẫn là một hàng bảy ngày; tháng giữ lưới bảy cột. Ngày không có ảnh hiện placeholder, dữ liệu đang tải dùng nhãn loading.
+- Ảnh tuần đọc thumbnail JPEG có sẵn ở kích thước tối đa 640 px (không giảm mẫu 4 lần như ô tháng khoảng 160 px); không đọc ảnh gốc toàn độ phân giải. Chỉ tối đa bảy ảnh bìa tuần dùng đường đọc lớn này, các gallery/tháng giữ mặc định cũ. Cần đo bộ nhớ/scroll trên thiết bị.
+- Bìa, media permission, phân nhóm theo timezone buổi tập và lọc môn vẫn do Rust quyết định. Adapter tuần đọc metadata từ 1–2 `calendarMonth`, lấy đúng ngày cần hiển thị, gọi `summarizeDashboard` Rust cho tổng kỳ. Đọc hai tháng tuần tự; không có snapshot giao dịch chung cho cả hai tháng, cần xác minh refresh khi có ghi đồng thời. Không đổi database/schema/API Rust.
+- Tổng cuối trang và kỳ mặc định khi mở Recap khớp Tuần/Tháng đang xem; album/gallery chọn ngày vẫn dùng metadata thuộc kỳ đã tải.
+- Kiểm tra: **6 JVM geometry tests và 11 Rust analytics tests pass**; Kotlin syntax **77 files/0 errors**, XML/resource/EN–VI và diff check. JVM geometry tests được compile/chạy riêng trong `/tmp`, không Gradle/app. Chưa chạy Compose, SDK, binding/native mới hay device; không build APK. Cần thử hai theme/ngôn ngữ, 360/412 dp/font lớn, đổi kỳ/lọc nhanh, giao tháng/năm, cover ảnh/video và preference sau mở lại.
+
+
 **Cập nhật sau triển khai:** M3/M5 đã build debug thành công; không chạy test/lint hoặc thử trên máy. Luồng popup quyền được sửa sau build và chưa biên dịch lại. Các ghi chú kiểm tra tĩnh/chưa build bên dưới ghi tại thời điểm trước lần build chung. Xem [BUILD_REPORT.md](BUILD_REPORT.md).
 
 Cập nhật tiếp: nguồn Story/chia sẻ/widget/recap ở [SHARING_WIDGET_RECAP.md](SHARING_WIDGET_RECAP.md), core hiện dùng schema v5. Các ghi chú schema v4 bên dưới mô tả phần được thêm trong M3.

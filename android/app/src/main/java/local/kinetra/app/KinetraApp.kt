@@ -57,7 +57,14 @@ data class AppState(
     val error: String? = null,
     val journalAccess: JournalAccess? = null,
     val mediaRevision: Long = 0,
+    // Raw display position is independent of core-accepted route/metrics; never persisted as a route.
+    val liveFix: SetupGpsFix? = null,
+    val locationWarning: String? = null,
+    val workoutNotificationWarning: String? = null,
 )
+
+/** Presentation window over core-owned calendar days and totals. */
+internal data class CalendarWindow(val days: List<CalendarDay>, val totals: ActivityTotals)
 
 class ActivityRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -119,8 +126,17 @@ class ActivityRepository(context: Context) {
     }
 
     fun clearError() { scope.launch { mutable.value = mutable.value.copy(error = null) } }
-    fun reportLocationDisabled() { scope.launch {
-        mutable.value = mutable.value.copy(error = tr(R.string.ui_gps_is_off_enable_location_to_record_your_route_260a22))
+    internal fun reportLocationStatus(status: SetupGpsStatus) { scope.launch {
+        val warning = when (status) {
+            SetupGpsStatus.PERMISSION_REQUIRED -> tr(R.string.ui_location_permission_is_required_to_record_your_r_3b7a2d)
+            SetupGpsStatus.DISABLED -> tr(R.string.ui_gps_is_off_enable_location_to_record_your_route_260a22)
+            SetupGpsStatus.UNAVAILABLE -> tr(R.string.preview_gps_unavailable)
+            else -> null
+        }
+        mutable.value = mutable.value.copy(locationWarning = warning)
+    } }
+    internal fun reportWorkoutNotificationWarning(message: String?) { scope.launch {
+        mutable.value = mutable.value.copy(workoutNotificationWarning = message)
     } }
     fun now() = SystemClock.elapsedRealtime()
 
@@ -129,7 +145,7 @@ class ActivityRepository(context: Context) {
         check(!AccountRouting.transitioning)
         val snapshot = core.start(session, "start-$session", sport, System.currentTimeMillis(), now(), bootId,
             java.util.TimeZone.getDefault().id)
-        mutable.value = mutable.value.copy(current = snapshot, lastSaved = null, recovery = false, route = emptyList(), routeSessionId = session, error = null, journalAccess = core.journalAccess(System.currentTimeMillis()))
+        mutable.value = mutable.value.copy(current = snapshot, liveFix = null, locationWarning = null, lastSaved = null, recovery = false, route = emptyList(), routeSessionId = session, error = null, journalAccess = core.journalAccess(System.currentTimeMillis()))
         (appContext as KinetraApp).accounts.refreshAccess()
         routeCursor = 0
         routeSession = session
@@ -173,7 +189,11 @@ class ActivityRepository(context: Context) {
 
     fun ingest(session: String, sample: LocationSample) {
         if (mutable.value.current?.sessionId != session) return
-        mutable.value = mutable.value.copy(current = core.ingest(session, sample))
+        val displayFix = SetupGpsFix(sample.latitude, sample.longitude, sample.accuracyM, sample.monoMs)
+        val previous = mutable.value.liveFix
+        val acceptedDisplay = if (usableSetupFix(displayFix, now()) &&
+            (previous == null || displayFix.elapsedMs > previous.elapsedMs)) displayFix else previous
+        mutable.value = mutable.value.copy(current = core.ingest(session, sample), liveFix = acceptedDisplay)
         if (mutable.value.current?.phase == Phase.RECORDING && session !in offlineStartsRecorded) {
             // Use the first accepted core point, not a rejected/weak raw platform fix.
             val first = core.routeSince(session, 0L).points.firstOrNull()
@@ -200,7 +220,7 @@ class ActivityRepository(context: Context) {
         do {
             val batch = core.routeSince(session, routeCursor)
             routeCursor = batch.cursor
-            mutable.value = mutable.value.copy(route = mutable.value.route + batch.points)
+            if (batch.points.isNotEmpty()) mutable.value = mutable.value.copy(route = mutable.value.route + batch.points)
         } while (batch.points.size == 1000)
     }
     fun applyServerAccess(data: Map<*, *>) {
@@ -261,6 +281,18 @@ class ActivityRepository(context: Context) {
         sharingCore.calendarMonth(month.toString(), sport, System.currentTimeMillis())
     }
 
+    internal suspend fun calendarWeek(first: java.time.LocalDate, sport: Sport?): CalendarWindow = withContext(sharingDispatcher) {
+        val end = first.plusDays(6).coerceAtMost(java.time.LocalDate.of(9999, 12, 31))
+        val start = first.coerceAtLeast(java.time.LocalDate.of(1900, 1, 1))
+        val months = listOf(java.time.YearMonth.from(start), java.time.YearMonth.from(end)).distinct()
+        val utcMs = System.currentTimeMillis()
+        val days = months.flatMap { sharingCore.calendarMonth(it.toString(), sport, utcMs).days }
+            .filter { it.day >= start.toString() && it.day <= end.toString() }
+        // Rust retains authoritative timezone grouping, totals, unknown active time and cover policy.
+        val totals = summarizeDashboard(days.flatMap { day -> day.entries.map { it.activity } }, end.toString()).totals
+        CalendarWindow(days, totals)
+    }
+
     suspend fun journalHistory(): List<ActivitySnapshot> = withContext(dispatcher) { core.journalHistory(System.currentTimeMillis()) }
     suspend fun sessionMedia(session: String): List<MediaItem> = withContext(dispatcher) { core.sessionMedia(session, System.currentTimeMillis()) }
     suspend fun journalNote(session: String): JournalNote = withContext(dispatcher) { core.journalNote(session, System.currentTimeMillis()) }
@@ -272,9 +304,9 @@ class ActivityRepository(context: Context) {
         core.setCover(session, media, System.currentTimeMillis())
         mutable.value = mutable.value.copy(mediaRevision = mutable.value.mediaRevision + 1)
     }
-    suspend fun mediaThumbnail(id: String): android.graphics.Bitmap? = withContext(dispatcher) {
+    suspend fun mediaThumbnail(id: String, large: Boolean = false): android.graphics.Bitmap? = withContext(dispatcher) {
         val item = core.authorizedMedia(id, System.currentTimeMillis())
-        mediaFiles.readThumbnail(item)
+        mediaFiles.readThumbnail(item, large)
     }
     suspend fun mediaPhoto(id: String): android.graphics.Bitmap? = withContext(dispatcher) {
         val item = core.authorizedMedia(id, System.currentTimeMillis())

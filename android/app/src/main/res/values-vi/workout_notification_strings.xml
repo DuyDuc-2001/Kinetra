@@ -1,0 +1,24 @@
+<resources>
+    <string name="notice_active">Đang tập</string>
+    <string name="notice_completed">Đã hoàn thành</string>
+    <string name="notice_weak">GPS yếu</string>
+    <string name="notice_lost">Mất GPS</string>
+    <string name="notice_acquiring">Đang tìm GPS</string>
+    <string name="notice_status_gps">%1$s · %2$s</string>
+    <string name="notice_distance">Quãng đường</string>
+    <string name="notice_active_time">Thời gian tập</string>
+    <string name="notice_pace">Pace TB</string>
+    <string name="notice_speed">Tốc độ</string>
+    <string name="notice_current_speed">Tốc độ hiện tại</string>
+    <string name="notice_average_speed">Tốc độ TB</string>
+    <string name="notice_kcal">Kcal ước tính</string>
+    <string name="notice_moving">Di chuyển %1$s</string>
+    <string name="notice_paused">Tạm dừng %1$s</string>
+    <string name="notice_open">Mở Kinetra</string>
+    <string name="notice_open_saved">Xem buổi tập</string>
+    <string name="notice_summary">%1$s km · %2$s · %3$s %4$s</string>
+    <string name="notice_access_app">Thông báo buổi tập đang bị tắt. Bật thông báo Kinetra trong Cài đặt để xem chỉ số trên thanh thông báo và màn hình khóa.</string>
+    <string name="notice_access_channel">Kênh thông báo buổi tập đang bị tắt. Bạn có thể bật lại trong Cài đặt; buổi tập vẫn tiếp tục.</string>
+    <string name="notice_access_lock">Android đang hạn chế nội dung thông báo trên màn hình khóa. Kiểm tra cài đặt hiển thị thông báo buổi tập.</string>
+    <string name="notice_settings">Cài đặt thông báo</string>
+</resources>

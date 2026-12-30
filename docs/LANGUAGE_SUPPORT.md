@@ -1,5 +1,8 @@
 # Việt / Anh và cài đặt ngôn ngữ — 29/12/2026
 
+> **Review mới nhất sau APK 30/12/2026:** Cá nhân có nút tròn VI/EN cạnh icon theme, mở picker chỉ Tiếng Việt/English; không còn option Hệ thống hoặc hint “Áp dụng…”. Radio/badge đọc effective locale, nên mode mặc định system vẫn chọn đúng Việt/English mà không tự lưu override. Bỏ Thiết lập, language row và bộ chọn theme 3 mục; theme icon đổi giữa sáng/tối, default system nội bộ giữ nguyên đến khi user chọn. Thông báo riêng tư chuyển vào card danh sách chính. Không sửa AppLanguage/lifecycle/format/date/storage. PSI 77/0 và static resource/call sites/diff đạt; chưa compile/UI/device, chưa build lại. Mô tả ba lựa chọn/language row bên dưới là lịch sử; nghiệm thu theo T13 trong execution plan.
+
+
 **Sửa sau build 11:01:** đổi ngôn ngữ tại chỗ thay recreation; locale-handling mới chưa compile/build/test. [LANGUAGE_FLICKER_FIX.md](LANGUAGE_FLICKER_FIX.md). Các ghi chép tạo lại Activity bên dưới mô tả triển khai cũ đã được thay thế.
 
 Đã triển khai và **compile/build debug thành công ngày 29/12/2026; chưa chạy test/lint hoặc nghiệm thu thiết bị**. Xem [BUILD_REPORT.md](BUILD_REPORT.md).

@@ -1,5 +1,8 @@
 # Bật vị trí khi mở app và GPS trước Start — 29/12/2026
 
+> Cập nhật source 30/12/2026: preview và service đã chuyển sang adapter Fused Location có GPS dự phòng; giữ vị trí cuối, tween marker/camera và vòng sai số. Các mô tả `GPS_PROVIDER` đơn lẻ/listener cũ bên dưới là lịch sử. Xem [GPS_LOCATION_REVIEW.md](GPS_LOCATION_REVIEW.md) cho source và bằng chứng mới; chưa build/kiểm thử Android thay đổi này.
+
+
 **Cập nhật build theo yêu cầu mới nhất:** toàn bộ mã sửa đã compile/build debug thành công (16 giây), signature/zipalign đạt. APK ở `android/app/build/outputs/apk/debug/app-debug.apk`. **Chưa chạy test/lint hoặc nghiệm thu thiết bị**. Các ghi chú “chưa compile/build” bên dưới ghi lại thời điểm trước build này. Xem [BUILD_REPORT.md](BUILD_REPORT.md).
 
 Trạng thái: đã nối nguồn; **chưa compile/build/test**. APK 10:05 ngày 29/12 chưa chứa phần này hoặc các sửa sau build trước đó.

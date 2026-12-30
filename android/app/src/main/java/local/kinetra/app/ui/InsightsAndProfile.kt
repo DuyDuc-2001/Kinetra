@@ -12,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,16 +70,17 @@ import java.time.YearMonth
     } }
 }
 
-@Composable internal fun ProfileScreen(dark: Boolean, theme: String, privateNotice: Boolean,
-    onThemeToggle: () -> Unit, onTheme: (String) -> Unit, onPrivateNotice: (Boolean) -> Unit,
+@Composable internal fun ProfileScreen(dark: Boolean,
+    onThemeToggle: () -> Unit,
     avatarRevision: Long, onEditProfile: () -> Unit, onOfflineMaps: () -> Unit,
     audioEnabled: Boolean, onAudio: () -> Unit, onHistory: () -> Unit,
     onFeature: (String) -> Unit, onLicenses: () -> Unit, displayName: String = tr(R.string.ui_you_40ffd8),
-    onAudioEnabledChange: (Boolean) -> Unit = {}, onAccount: () -> Unit = {}) {
+    onAccount: () -> Unit = {}, onNotifications: () -> Unit = {}) {
     val context = LocalContext.current
     var languagePicker by rememberSaveable { mutableStateOf(false) }
-    val language = AppLanguage.selection(context)
-    val languageChoices = listOf("system" to tr(R.string.language_system), "vi" to tr(R.string.language_vietnamese), "en" to tr(R.string.language_english))
+    // UI exposes only the effective language. No saved override still follows the system.
+    val language = AppLanguage.locale(context).language
+    val languageChoices = listOf("vi" to tr(R.string.language_vietnamese), "en" to tr(R.string.language_english))
     if (languagePicker) AlertDialog(onDismissRequest = { languagePicker = false },
         title = { Text(tr(R.string.language_title)) },
         text = { Column {
@@ -89,10 +92,20 @@ import java.time.YearMonth
                     Text(label, Modifier.padding(start = 10.dp))
                 }
             }
-            Text(tr(R.string.language_hint), style = MaterialTheme.typography.bodySmall)
         } },
         confirmButton = { TextButton(onClick = { languagePicker = false }) { Text(tr(R.string.ui_close_d2b73a)) } })
-    PageHeader(tr(R.string.ui_profile_b8a795)) { RoundAction(if (dark) R.drawable.ic_sun else R.drawable.ic_moon, tr(R.string.ui_toggle_light_dark_theme_9db5a5), onThemeToggle) }
+    PageHeader(tr(R.string.ui_profile_b8a795)) {
+        val languageLabel = "${tr(R.string.language_title)}: ${languageChoices.first { it.first == language }.second}"
+        IconButton(onClick = { languagePicker = true }, modifier = Modifier.size(48.dp)
+            .semantics { contentDescription = languageLabel }) {
+            Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surface, CircleShape), contentAlignment = Alignment.Center) {
+                Text(if (language == "vi") "VI" else "EN", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        RoundAction(if (dark) R.drawable.ic_sun else R.drawable.ic_moon, tr(R.string.ui_toggle_light_dark_theme_9db5a5), onThemeToggle)
+        RoundAction(R.drawable.ic_bell, tr(R.string.notification_center_title), onNotifications)
+    }
     Spacer(Modifier.height(14.dp))
     KCard {
         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -108,36 +121,9 @@ import java.time.YearMonth
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {
         SettingsRow(R.drawable.ic_user_round, tr(R.string.account_title), onAccount)
         SettingsRow(R.drawable.ic_crown, tr(R.string.ui_membership_74d02d), { onFeature(tr(R.string.ui_membership_74d02d)) })
-        SettingsRow(R.drawable.ic_grid2x2, tr(R.string.ui_home_screen_widget_70e1d8), { onFeature("Widget") })
         SettingsRow(R.drawable.ic_map, tr(R.string.ui_offline_maps_13bd4b), onOfflineMaps)
-        AudioCoachSettingsRow(audioEnabled, onAudioEnabledChange, onAudio)
+        AudioCoachSettingsRow(audioEnabled, onAudio)
         SettingsRow(R.drawable.ic_history, tr(R.string.ui_activity_history_f3074f), onHistory, divider = false)
-    } }
-    Text(tr(R.string.ui_settings_fc5848), Modifier.padding(top = 15.dp, bottom = 10.dp), style = MaterialTheme.typography.titleSmall)
-    KCard { Column(Modifier.padding(15.dp)) {
-        Text(tr(R.string.ui_appearance_705b42), style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(9.dp))
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.background) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                listOf("system" to tr(R.string.ui_system_d90f70), "light" to tr(R.string.ui_light_55942c), "dark" to tr(R.string.ui_dark_ca1dd5)).forEach { (value, label) ->
-                    Box(Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (theme == value) ActionBlue else Color.Transparent)
-                        .clickable { onTheme(value) }, contentAlignment = Alignment.Center) {
-                        Text(label, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (theme == value) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        HorizontalDivider(Modifier.padding(top = 14.dp), color = MaterialTheme.colorScheme.outline)
-        SettingsRow(R.drawable.ic_languages, tr(R.string.language_title), { languagePicker = true },
-            languageChoices.first { it.first == language }.second)
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(tr(R.string.ui_private_notifications_4a1001))
-                Text(tr(R.string.ui_show_status_only_cc4ac6), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Switch(privateNotice, onPrivateNotice)
-        }
     } }
     Spacer(Modifier.height(14.dp))
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {

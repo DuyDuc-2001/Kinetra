@@ -19,3 +19,9 @@ Người dùng xác nhận trên điện thoại: màn Photo vẫn đẩy hàng 
 - `git diff --check` đạt; đối chiếu chữ ký DialogProperties/DialogWindowProvider và đường đo nêu trên trong AAR cục bộ. Nguồn về xử lý insets: https://developer.android.com/develop/ui/compose/system/insets-ui .
 - Thêm 3 ca UI hồi quy trong `src/testDebug/.../MediaViewerLayoutTest.kt`: portrait + gesture bar; cửa sổ thấp/chữ English 2× + navigation ba nút; cửa sổ ngang thấp + side inset. Kiểm tra footer nằm ngoài system bar, nút còn nhìn thấy khi cuộn metadata. **Chưa chạy**.
 - **Chưa compile/build APK sau sửa; chưa nghiệm thu trên điện thoại người dùng.** Chờ yêu cầu build chung. Khi có APK mới, cần thử đúng ảnh/video dọc, Photo từ marker/album, cử chỉ/ba nút, xoay ngang, Việt/Anh và chữ lớn trên máy gặp lỗi.
+
+## Screen capture — source review 30/12/2026
+
+Theo yêu cầu toàn app chụp/quay màn hình được, đã bỏ `FLAG_SECURE` ở ShareStudioActivity và ExportActivity (hai chỗ còn lại). MediaSheetDialog tiếp tục SecureOff, Main/Camera không bật secure flags; không có callback tự che nội dung khi ghi màn hình. Video review sau Camera và album viewer dùng `media_video_player.xml` với `texture_view`, `fit`, controller bật, cùng hướng render embedded như Story, MapLibre texture mode và CameraX COMPATIBLE preview đã có. Không thay quyền đọc media, trial hoặc xuất/chia sẻ.
+
+Đối chiếu [FLAG_SECURE](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#FLAG_SECURE) và [Media3 surface types](https://developer.android.com/media/media3/ui/surface). TextureView phù hợp clipping trong Compose; cần đo playback/FPS/pin vì SurfaceView thường tiết kiệm hơn. Kiểm tra source/PSI/XML/reference và diff; chưa compile/SDK/device, không build APK. Chưa xác nhận screenshot/screen recording trên máy thật hoặc cửa sổ của hệ thống/nhà cung cấp ngoài Kinetra. T13 vẫn CODE_READY trong execution plan.

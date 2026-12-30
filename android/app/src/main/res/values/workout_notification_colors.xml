@@ -1,0 +1,9 @@
+<resources>
+    <color name="workout_notice_text">#15213C</color>
+    <color name="workout_notice_secondary">#5B6780</color>
+    <color name="workout_notice_accent">#1263FA</color>
+    <color name="workout_notice_action_fill">#E8EFFF</color>
+    <color name="workout_notice_rule">#DFE5EF</color>
+    <color name="workout_notice_good">#00795E</color>
+    <color name="workout_notice_warning">#855400</color>
+</resources>

@@ -27,6 +27,8 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
     private val repository get() = (application as KinetraApp).repository
     private var widgetRequest by mutableStateOf<String?>(null)
     private var finishRequest by mutableStateOf<String?>(null)
+    private var noticeSavedSession by mutableStateOf<String?>(null)
+    private var noticeOpenWorkout by mutableStateOf<String?>(null)
     private var grantedStart: (() -> Unit)? = null
     private var entryAccepted by mutableStateOf(false)
     private var initialRequestInFlight = false
@@ -53,6 +55,8 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
         locationPromptVisible = savedInstanceState?.getBoolean("locationPromptVisible") ?: false
         entryAccepted = getSharedPreferences("installation", MODE_PRIVATE).getBoolean("localEntryAccepted", false)
         finishRequest = intent.getStringExtra("confirmFinish")
+        noticeSavedSession = intent.getStringExtra(WorkoutNotifications.EXTRA_SAVED_SESSION)
+        noticeOpenWorkout = intent.getStringExtra(WorkoutNotifications.EXTRA_OPEN_WORKOUT)
         widgetRequest = intent.getStringExtra("widgetSport") ?: if(intent.getBooleanExtra("widgetCurrent",false))"current" else null
         setContent {
             val settings = getSharedPreferences("settings", MODE_PRIVATE)
@@ -61,7 +65,7 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
             // Recovery/notification/widget entry must remain reachable without an account.
             val account by accounts.state.collectAsState()
             val appState by repository.state.collectAsState()
-            val showApp = account.uid != null || entryAccepted || appState.current != null || finishRequest != null || widgetRequest != null
+            val showApp = account.uid != null || entryAccepted || appState.current != null || finishRequest != null || widgetRequest != null || noticeSavedSession != null || noticeOpenWorkout != null
             if (account.pendingSwitch || account.changingDiary) {
                 local.kinetra.app.ui.KinetraTheme(dark) {
                     androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
@@ -98,7 +102,13 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
             widgetRequest, { widgetRequest = null },
             showLocationPrompt = locationPromptVisible, dismissLocationPrompt = { locationPromptVisible = false },
             openLocationSettings = ::openLocationSettings, requestPreviewPermission = ::requestPreviewPermission,
-            locationRefresh = locationRefresh) }
+            locationRefresh = locationRefresh,
+            savedSessionRequest = noticeSavedSession, clearSavedSessionRequest = {
+                noticeSavedSession = null; intent.removeExtra(WorkoutNotifications.EXTRA_SAVED_SESSION)
+            },
+            openWorkoutRequest = noticeOpenWorkout, clearOpenWorkoutRequest = {
+                noticeOpenWorkout = null; intent.removeExtra(WorkoutNotifications.EXTRA_OPEN_WORKOUT)
+            }) }
         lifecycleScope.launch {
             accounts.state.collect { account ->
                 if (account.uid != null) entryAccepted = true
@@ -160,6 +170,8 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
         setIntent(intent)
         widgetRequest = intent.getStringExtra("widgetSport") ?: if(intent.getBooleanExtra("widgetCurrent",false))"current" else null
         finishRequest = intent.getStringExtra("confirmFinish")
+        noticeSavedSession = intent.getStringExtra(WorkoutNotifications.EXTRA_SAVED_SESSION)
+        noticeOpenWorkout = intent.getStringExtra(WorkoutNotifications.EXTRA_OPEN_WORKOUT)
     }
     override fun onStart() {
         super.onStart()

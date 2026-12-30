@@ -4,7 +4,6 @@ import local.kinetra.app.R
 import local.kinetra.app.tr
 
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -26,7 +25,6 @@ class ShareStudioActivity: local.kinetra.app.LocalizedActivity() {
     private val repository get()=(application as KinetraApp).repository
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val mode=intent.getStringExtra("mode") ?: "story"
         setContent {
             val state by repository.state.collectAsState()

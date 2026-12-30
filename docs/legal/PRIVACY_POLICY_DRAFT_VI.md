@@ -7,6 +7,7 @@ Chủ ứng dụng phải điền và duyệt các mục [TRONG NGOẶC] trướ
 ## Dữ liệu và mục đích
 
 - Vị trí chính xác và vị trí nền: ghi tuyến GPS, quãng đường, thời gian và chỉ số buổi tập. Source hiện tại lưu nhật ký trên thiết bị, không đồng bộ GPS/ảnh/lịch sử lên backend thương mại. GPS tiếp tục hoạt động khi tắt mạng nếu hệ thống cho phép và đã cấp quyền.
+- Dịch vụ vị trí hợp nhất: trên máy có Google Play services, app yêu cầu vị trí chính xác từ Fused Location Provider; dịch vụ có thể kết hợp GPS và các nguồn vị trí hệ thống theo thiết lập của thiết bị. Khi dịch vụ không khả dụng, app dùng GPS hệ thống dự phòng. Việc xử lý của Google tuân theo chính sách của Google; cần đối chiếu SDK và khai báo Data safety trước phát hành. Kinetra không gửi tuyến GPS lên backend thương mại qua tích hợp này.
 - Camera/microphone: chụp ảnh và quay video buổi tập theo thao tác của bạn. Ảnh, video, ghi chú, ảnh bìa và metadata liên kết nằm trong vùng riêng của ứng dụng. Vị trí media lưu trong database, không chủ động ghi GPS EXIF vào ảnh camera.
 - Ảnh do bạn chọn từ thiết bị: dùng cho avatar hoặc nền ảnh chia sẻ khi bạn yêu cầu. App không cần đọc toàn bộ thư viện để đăng nhập.
 - Google/Facebook/Firebase: khi bạn chọn đăng nhập, nhà cung cấp xử lý xác thực; Kinetra dùng UID, tên hiển thị và các phương thức đã liên kết. Token đăng nhập được SDK quản lý. Mỗi tài khoản có vùng database/media/avatar/cache riêng trên thiết bị; chuyển nhật ký khách sang tài khoản mới cần lựa chọn rõ của bạn.

@@ -142,7 +142,7 @@
     <string name="ui_cancel_export_7d22fc">"Hủy xuất"</string>
     <string name="ui_cancel_countdown_702ce7">"Hủy đếm ngược"</string>
     <string name="ui_estimated_kcal_29c111">"Kcal ước tính"</string>
-    <string name="ui_while_running_or_walking_kinetra_announces_dista_8aa0fd">"Khi chạy bộ hoặc đi bộ, Kinetra đọc quãng đường và pace hiện tại ở mốc 1 km, 2 km, 3 km… Khi đạp xe, ứng dụng đọc quãng đường và tốc độ hiện tại."</string>
+    <string name="ui_while_running_or_walking_kinetra_announces_dista_8aa0fd">"Khi chạy bộ hoặc đi bộ, Kinetra đọc quãng đường và pace hiện tại mỗi kilomet.\n\nKhi đạp xe, ứng dụng đọc quãng đường và tốc độ hiện tại mỗi kilomet."</string>
     <string name="ui_map_storage_limit_reached_delete_older_areas_or_f926e8">"Kho bản đồ đã hết hạn mức. Xóa vùng cũ hoặc tăng dung lượng bên dưới."</string>
     <string name="ui_map_storage_is_full_increase_the_limit_or_delete_6ef0f8">"Kho bản đồ đã đầy. Tăng hạn mức hoặc xóa vùng cũ rồi Tiếp tục."</string>
     <string name="ui_next_moment_96d4ec">"Khoảnh khắc tiếp"</string>
@@ -527,4 +527,13 @@
     <string name="membership_expired">Đã hết hạn hoặc bị thu hồi</string>
     <string name="account_delete_pending">Tài khoản đang được xóa. Hãy thử lại sau hoặc quản lý gia hạn trực tiếp trong Google Play.</string>
     <string name="membership_plan_expiry">Quyền sử dụng đến: %1$s</string>
+    <string name="calendar_week_range">%1$s – %2$s</string>
+    <string name="calendar_previous_week">Tuần trước</string>
+    <string name="calendar_next_week">Tuần sau</string>
+    <string name="calendar_workouts_week">Buổi trong tuần</string>
+    <string name="calendar_no_checkin">Chưa có ảnh check-in</string>
+    <string name="audio_enable">Bật</string>
+    <string name="audio_disable">Tắt</string>
+    <string name="notification_center_title">Thông báo</string>
+    <string name="notification_center_empty">Chưa có thông báo. Các cập nhật ứng dụng và giải chạy sẽ được bổ sung tại đây.</string>
 </resources>

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,15 +57,24 @@ internal fun ProfileEditor(initialName: String, avatarRevision: Long, onClose: (
     AlertDialog(onDismissRequest = { if (!saving) onClose() },
         title = { Text(tr(R.string.profile_edit)) },
         text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (preview != null) Image(preview.asImageBitmap(), tr(R.string.ui_profile_photo_5830f0),
-                Modifier.size(88.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-            else ProfileAvatar(88.dp, avatarRevision, tr(R.string.ui_profile_photo_5830f0))
-            TextButton(onClick = { picker.launch("image/*") }, enabled = !saving) { Text(tr(R.string.profile_change_avatar)) }
+            Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                if (preview != null) Image(preview.asImageBitmap(), tr(R.string.ui_profile_photo_5830f0),
+                    Modifier.size(88.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                else ProfileAvatar(88.dp, avatarRevision, tr(R.string.ui_profile_photo_5830f0))
+                IconButton(onClick = { picker.launch("image/*") }, enabled = !saving,
+                    modifier = Modifier.align(Alignment.BottomEnd).size(48.dp).clip(CircleShape)) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary,
+                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface)) {
+                        Glyph(R.drawable.ic_pencil, tr(R.string.profile_change_avatar), Modifier.padding(7.dp).size(18.dp),
+                            MaterialTheme.colorScheme.onPrimary)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             if (imageUri != null) TextButton(onClick = { imageUri = null; message = null }, enabled = !saving) { Text(tr(R.string.profile_keep_avatar)) }
-            OutlinedTextField(name, onValueChange = { name = it.take(160) }, label = { Text(tr(R.string.profile_display_name)) },
+            OutlinedTextField(name, onValueChange = { name = it.take(160) },
                 placeholder = { Text(tr(R.string.ui_you_40ffd8)) }, singleLine = true, enabled = !saving,
-                isError = !valid, modifier = Modifier.fillMaxWidth(),
-                supportingText = { Text(tr(R.string.profile_name_hint)) })
+                isError = !valid, modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr(R.string.profile_display_name) })
             message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         } },
         confirmButton = { TextButton(enabled = !saving && valid && (imageUri == null || preview != null), onClick = {

@@ -37,10 +37,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable internal fun MediaThumbnail(repository: ActivityRepository, item: MediaItem, allowed: Boolean,
-    revision: Long, modifier: Modifier = Modifier) {
-    val image by produceState<Pair<String, Bitmap>?>(null, item.id, allowed, revision) {
+    revision: Long, modifier: Modifier = Modifier, large: Boolean = false) {
+    val image by produceState<Pair<String, Bitmap>?>(null, item.id, allowed, revision, large) {
         value = null
-        if (allowed) value = runCatching { repository.mediaThumbnail(item.id) }.getOrNull()?.let { item.id to it }
+        if (allowed) value = runCatching { repository.mediaThumbnail(item.id, large) }.getOrNull()?.let { item.id to it }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val bitmap = image?.takeIf { it.first == item.id && allowed }?.second
@@ -163,7 +163,7 @@ import java.time.format.DateTimeFormatter
             },
             media = {
                 photo?.let { Image(it.asImageBitmap(), tr(R.string.ui_original_workout_photo_907a1d), Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-                if (player != null) AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = true } },
+                if (player != null) AndroidView(factory = { (android.view.LayoutInflater.from(it).inflate(R.layout.media_video_player, null, false) as PlayerView).apply { this.player = player; useController = true } },
                     update = { it.player = player }, modifier = Modifier.fillMaxSize())
                 if (photo == null && player == null && error == null) CircularProgressIndicator()
                 error?.let { Text(it, Modifier.padding(20.dp), color = Color.White) }

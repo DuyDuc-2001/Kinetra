@@ -17,6 +17,7 @@
 | AndroidX WorkManager | 2.10.0, chưa resolve/build | Apache-2.0; bổ sung notice/transitive inventory khi build |
 | chrono / chrono-tz | 0.4.41 / 0.10.4, Cargo.lock đã cập nhật | Cần thu thập license/notice từ source trước phát hành; chưa build |
 | kotlinx.coroutines | 1.8.1 | Apache-2.0 |
+| Google Play services Location | 21.4.0, compile debug 30/12/2026 | Google SDK terms; thu thập POM/transitive notices và hoàn tất disclosure dịch vụ vị trí trước release |
 | JNA | 5.17.0 | LGPL-2.1-or-later OR Apache-2.0 — cần xác nhận lựa chọn Apache và notice |
 | Gradle wrapper | 8.13 | Apache-2.0 |
 | MapLibre Native Android | 13.8.1, dependency mới chưa resolve/build | BSD-2-Clause theo POM; còn cần thu thập notice/dependency native đầy đủ |
@@ -35,7 +36,7 @@ Lệnh lập danh mục Rust: `cargo metadata --manifest-path core/Cargo.toml --
 
 | Component | Version | Review status |
 |---|---|---|
-| Firebase Android Auth / Functions / App Check | BoM 35.3.0 | Collect SDK/transitive notices and privacy disclosures before release |
+| Firebase Android Auth / Functions / App Check | BoM 34.18.0; compile debug 30/12/2026 | Pin tương thích Kotlin 2.2; collect SDK/transitive notices and privacy disclosures before release |
 | AndroidX Credentials | 1.3.0 | Apache-2.0; new source integration not compiled |
 | Google ID library | 1.1.1 | Review POM/Google SDK terms and notices |
 | Google Play Billing | 8.3.0 | Google SDK terms; verify version eligibility at submission |

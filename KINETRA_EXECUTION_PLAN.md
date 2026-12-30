@@ -17,10 +17,10 @@ Bảng này ghi phần đã có source hoặc bằng chứng cục bộ. Nó **k
 | Đã làm | Bằng chứng / giới hạn hiện tại | Task nghiệm thu |
 |---|---|---|
 | Lõi Rust ghi buổi tập, GPS/metrics/split, lưu SQLite và recovery | Có host tests; chưa đủ trace thực địa/Android ABI cho source mới | T01, T14 |
-| Tổng hợp Home/Thống kê/Calendar/widget và quy tắc timezone chung trong Rust | Có API/model và test analytics; Android nối API chưa compile | T01, T05, T13 |
-| Camera/video, Calendar/album, Story/Share/Recap/widget | Có source và các bản build trước; phải chạy lại toàn luồng trên source hiện tại | T13 |
-| Map online/sáng-tối, preview GPS, ảnh tuyến lưu và quản lý vùng offline nhỏ | Có source; chưa nghiệm thu đầy đủ native offline trên thiết bị | T13, T15 |
-| VI/EN, avatar/tên, một nút Start, switch giọng và các sửa UI đã review | Có source; còn xác nhận layout/locale/IME trên thiết bị | T13 |
+| Tổng hợp Home/Thống kê/Calendar/widget và quy tắc timezone chung trong Rust | Có API/model và test analytics; Android nối API compile trong APK 30/12, chưa nghiệm thu device | T01, T05, T13 |
+| Camera/video, Calendar Tuần/Tháng có lựa chọn, album, Story/Share/Recap/widget | Có source; tuần dùng ô ảnh 2 cột/thumbnail rõ hơn, 6 geometry tests pass; phải chạy lại toàn luồng trên Android mới | T13 |
+| Map online/sáng-tối, preview GPS, ảnh tuyến lưu và quản lý vùng offline nhỏ; Fused Location + GPS dự phòng, marker/camera tween | Có source; 12 policy tests cục bộ; compile APK 30/12 pass, chưa test SDK/device và nghiệm thu native offline/định vị thực địa | T13–T15 |
+| VI/EN, avatar/tên, một nút Start, giọng nói và native notification theo mẫu đã review | APK 30/12 compile pass; notification có 8 policy + 3 Robolectric SDK35 tests pass; còn layout/locale/IME/lock screen trên thiết bị | T13 |
 | Google/Facebook sign-in/link/re-auth, namespace account, guest adoption và chuyển tiến trình | Có source; 5 routing tests đã viết nhưng chưa chạy; chưa login thật | T01, T10, T12 |
 | Trial server và authoritative trial trong Rust | Có test; identity thật và reinstall/cross-device chưa nghiệm thu | T03, T10, T11 |
 | Play Billing cho 5 SKU, verify/ack/restore, đổi gói và xử lý payment states | Có source/test backend; chưa sandbox thực hoặc cấu hình Play | T10, T11 |
@@ -38,7 +38,7 @@ Cột “đã có” mô tả tiến độ, cột “còn thiếu” là phần 
 
 | Xong | ID | Công việc | Trạng thái | Đã có / còn thiếu trước DONE |
 |---|---|---|---|---|
-| [ ] | T01 | Baseline Android | CODE_READY | Source/static checks; còn compile, binding/native ABI, Kotlin/Compose/routing tests và upgrade data |
+| [ ] | T01 | Baseline Android | CODE_READY | APK debug 30/12 compile và ARM64/x86_64 packaging pass; còn Kotlin/Compose/routing tests, runtime ABI và upgrade data |
 | [ ] | T02 | Contract core/đa nền tảng | TODO | Còn mapping model/API, quy tắc dữ liệu và quyết định kiến trúc có test vectors |
 | [ ] | T03 | Canonical identity/migration | TODO | Có namespace Android; chưa owner mapping xuyên thiết bị và migration được kiểm chứng |
 | [ ] | T04 | Wire models/versioning | TODO | Có model cục bộ; chưa protocol versioned và conformance vectors |
@@ -51,7 +51,7 @@ Cột “đã có” mô tả tiến độ, cột “còn thiếu” là phần 
 | [ ] | T11 | Trial/billing/quyền | CODE_READY | Source/backend tests; còn sandbox 5 gói, vòng đời và quyền đa client |
 | [ ] | T12 | Account/Family/deletion | CODE_READY | Source/emulator tests; còn namespace/SDK/process/deletion end-to-end và chính sách Lifetime |
 | [ ] | T13 | UI/toàn bộ luồng Android | CODE_READY | Source có; còn hồi quy UI, media, quyền và SDK trên build mới |
-| [ ] | T14 | GPS/recovery thực địa | IN_PROGRESS | Core replay pass; còn trace 3 môn, tắt màn hình, mất tín hiệu/process và đo sai số |
+| [ ] | T14 | GPS/recovery thực địa | IN_PROGRESS | Fused/GPS fallback và hiển thị mượt có source; 12 policy tests + 23 session tests pass, APK compile pass; còn SDK định vị, trace 3 môn và đo thực địa |
 | [ ] | T15 | Offline map | CODE_READY | Vùng nhỏ có source; còn airplane mode/resume/quota/native namespace trên thiết bị |
 | [ ] | T16 | Wearable vertical slice | TODO | Chưa chọn/kiểm thử client đồng hồ thật và session ownership giữa thiết bị |
 | [ ] | T17 | iOS/Swift/StoreKit | TODO | Chưa Swift bindings/client/Xcode/device/store adapter được nghiệm thu |
@@ -107,8 +107,12 @@ Task có code nhưng thiếu kiểm thử bắt buộc giữ CODE_READY, không 
 - Ba môn: chạy bộ, đi bộ, đạp xe. Ghi GPS/SQLite và chỉ số cơ bản không phụ thuộc Internet, đăng nhập, bản đồ hoặc xác minh thanh toán.
 - **Chỉ user được Pause/Resume/Finish.** GPS/mạng yếu chỉ cảnh báo và cập nhật lại khi phục hồi. Không dừng tracking vì sync timeout, token refresh hoặc mất kết nối đồng hồ.
 - Giữ một nơi quyết định trạng thái phiên. Không bật GPS thứ hai chỉ để vẽ map, thông báo hay widget.
+- Calendar có lựa chọn **Tuần / Tháng**, ghi nhớ theo account trên thiết bị; mặc định Tuần cho lần đầu. Tuần T2–CN có ô ảnh lớn 2 cột; tháng giữ tổng quan. Đổi chế độ giữ ngày chọn; tổng kết/recap theo kỳ đang xem. Đây là thay đổi user chốt 30/12 so với lịch chỉ tháng trong HTML, giữ tài nguyên gốc.
 - GPS preview có ở màn chuẩn bị. Nút Start lớn bắt đầu buổi; nút giữa thanh điều hướng chỉ điều hướng. Ripple/vùng chạm theo hình nút.
+- Thông báo buổi tập luôn cung cấp đầy đủ chỉ số, bỏ tùy chọn riêng tư/nhánh che chỉ số. Hiển thị trên lock screen vẫn tuân theo quyền và cài đặt Android/OEM, không né channel user đã tắt. Review HTML trước khi triển khai notification layout native mới. Yêu cầu user 30/12/2026.
+- Các màn/cửa sổ do Kinetra sở hữu cho phép chụp/quay màn hình; không bật `FLAG_SECURE`/SecureOn hoặc tự che nội dung khi phát hiện ghi màn hình. Quy tắc user chốt 30/12; không điều khiển cửa sổ hệ thống/Google/Facebook/Play hay chính sách quản trị thiết bị ngoài app.
 - Bản đồ theo theme, attribution qua ⓘ với nội dung truy cập được; không xóa nghĩa vụ attribution. Phiên đã lưu dùng ảnh chụp đoạn tuyến, không tải renderer online khi duyệt lịch sử.
+- Cá nhân: ngôn ngữ là nút VI/EN cạnh icon đổi giao diện ở header; picker chỉ Việt/English, chọn theo effective locale, không có hint “Áp dụng…” hoặc option Hệ thống. Ngôn ngữ/theme mặc định tiếp tục theo máy khi chưa có override; UI đổi theme chỉ dùng icon sáng/tối, bỏ phần Thiết lập trùng. Tùy chọn thông báo riêng tư đã bị user yêu cầu bỏ trong review thông báo tiếp theo. Yêu cầu user 30/12/2026.
 - Google/Facebook; không số điện thoại/SMS OTP. Nhật ký khách tiếp tục dùng được.
 - Family tối đa bốn người gồm chủ nhóm; chỉ chia sẻ quyền Premium, không chia sẻ nhật ký/ảnh/vị trí cá nhân.
 - Trial 72 giờ từ buổi tập đầu tiên được ghi nhận, không yêu cầu thẻ/không tự thu tiền. Cho hoàn tất phiên đã được cấp quyền khi trial hết giữa buổi.
@@ -121,8 +125,8 @@ Task có code nhưng thiếu kiểm thử bắt buộc giữ CODE_READY, không 
 |---|---|---|
 | Rust core/analytics/calendar/trial | 55 host tests pass; xem `docs/RUST_ANALYTICS.md`, `docs/COMMERCE_REVIEW.md` | Chưa đo UI/pin hay kiểm chứng ABI trên iOS/watch. |
 | Commerce backend | 36 test local pass + 1 rules check skip ở chế độ mock; 37/37 pass trên Firestore emulator 1.19.8/JDK 17 | Auth Admin/Play dùng mock; chưa phải login/thanh toán/deploy thật. Cần lặp trên runtime CI hiện hành. |
-| Android account/billing/UI mới | Kotlin parse/XML/VI-EN/API inspection; đã viết 5 routing tests | Chưa compile/chạy Kotlin/Compose/routing tests và chưa có APK cho các thay đổi này. |
-| Android đã phát cho user | APK debug gần nhất trong báo cáo build là 11:01 ngày 29/12 | Không chứa toàn bộ source main mới. Không dùng kết quả thử APK cũ để nghiệm thu code mới. |
+| Android account/billing/UI mới | APK debug 30/12 compile/packaging pass, hash ở BUILD_REPORT; đã viết 5 routing tests | Chưa chạy Kotlin/Compose/routing tests hoặc nghiệm thu SDK/device thật. |
+| Android bàn giao mới nhất | APK debug 30/12 gồm working tree trên baseline `6939f62`; SHA-256 `fa035a28eb10cd5ceefe58ec27a48475261ae24609cc98be1fdf434a35b8e8b0` | Chưa cài/test thiết bị; kết quả thử APK 29/12 không thay nghiệm thu APK này. |
 | Cross-platform | Core Rust qua UniFFI, deviceId/sequence/bootId/revision cục bộ | Chưa có iOS/Wear app, workout sync/outbox/inbox, protocol xung đột hoặc StoreKit. `syncAccount` hiện chỉ đồng bộ quyền/trial, không đồng bộ nhật ký. |
 | Tài khoản trên máy | Namespace Android riêng, guest adoption, process restart có kiểm soát | Core vẫn dùng `local-owner` trong từng DB; chưa có canonical account ID xuyên thiết bị, cloud backup hoặc gộp hai account đã tồn tại. |
 
@@ -145,12 +149,14 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 
 ### T01 — Kiểm chứng baseline Android mới
 
-**Ưu tiên P0 · CODE_READY · không phụ thuộc dịch vụ; phần build chờ user.**
+**Ưu tiên P0 · CODE_READY · APK debug 30/12 build pass; còn test/integration/device.**
 
 - Cách làm: rà manifest/Context namespace, WorkManager manual init, AccountRestartActivity/NoDisplay, Firebase/Credential Manager/Billing API; khi được yêu cầu thì regenerate UniFFI/native libs, compile, chạy Kotlin/Robolectric/Compose tests hiện có và 5 routing tests. Giữ app ID/key debug hiện tại khi cài đè nếu không có chỉ dẫn khác.
 - Xong khi: build/test phù hợp pass; mở diary legacy không mất dữ liệu; đổi locale không mất scope; Sign out/switch không mở nhầm DB/media; process restart không lặp hoặc làm sống lại worker của user cũ.
 - Bằng chứng: source SHA, lệnh/kết quả, ABI/SDK, báo cáo test và ca nâng cấp từ APK cũ. APK chỉ tạo theo yêu cầu, trả đúng `android/app/build/outputs/apk/debug/app-debug.apk`.
 - Chưa đủ: parse Kotlin hoặc unit Rust pass không thay compile/SDK test.
+
+- Build theo yêu cầu 30/12/2026: `:app:assembleDebug` pass; Rust/UniFFI + Android compile/ARM64/x86_64 package đã thực hiện, apksigner/zipalign pass. Sửa import Properties trong Gradle, pin Firebase BoM 34.18.0 tương thích Kotlin 2.2. Artifact/hash/lệnh/giới hạn ở [docs/BUILD_REPORT.md](docs/BUILD_REPORT.md). T01 giữ CODE_READY vì chưa unit/Compose/routing test, cài đè/migration và SDK/device acceptance. Các ghi chú “chưa compile” trước build trong T13–T15 là lịch sử, không phải tình trạng artifact mới.
 
 ### T02 — Chốt ranh giới core và hợp đồng đa nền tảng
 
@@ -248,6 +254,29 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Xong khi: Camera/Calendar/album/Story ảnh-video/Share/Recap/widget và notification actions hoạt động đúng quyền; preview = file xuất; cancellation không ghi kết quả cũ vào view mới; gallery không bị dùng làm ảnh camera buổi tập ngoài quy tắc plan.
 - Bằng chứng: test tự động phù hợp + ảnh/video device ghi build/SHA; codec/orientation/sharesheet/camera thật chưa test thì không đánh DONE. Không dùng bản mẫu mock làm bằng chứng production.
 
+- Review Calendar 30/12/2026 (yêu cầu mới): thêm Tuần/Tháng ghi nhớ lựa chọn, mặc định Tuần; tuần 7 ngày T2–CN, ảnh 2 cột tỉ lệ vuông, thumbnail đọc tối đa 640 px thay vì khoảng 160 px. Tháng giữ lưới 7 cột. Ngày đang chọn, lọc môn, Hôm nay, chuyển kỳ/năm và album giữ được; recap khởi tạo theo chế độ. Adapter tuần nạp metadata 1–2 tháng từ core, chọn 7 ngày, tổng tính qua `summarizeDashboard` Rust; không trùng tổng Kotlin và không đổi schema. Chưa có API week snapshot atomic riêng; hai tháng giao ranh được đọc tuần tự, cần kiểm tra refresh khi có ghi đồng thời.
+- Bằng chứng: 6 JVM geometry tests (tuần/tháng, giao tháng/năm, leap day, tuần kề nhau) và 11 Rust analytics tests pass; PSI 77/0, XML/EN–VI/reference checks và diff. Chưa compile/Compose/device. Còn nghiệm thu 360/412 dp, font lớn/TalkBack, theme/locale, chuyển Tuần/Tháng/lọc nhanh, tuần giao tháng, ảnh/video/bìa thiếu và mở lại preference. Xem ghi chú mới trong [docs/M3_CAMERA_CALENDAR.md](docs/M3_CAMERA_CALENDAR.md).
+
+- Review Audio 30/12/2026 (user thay yêu cầu UI trước): dòng Thông báo giọng nói dùng `SettingsRow` chung có chevron, bấm cả hàng mở dialog. Bỏ gear và Switch trên hàng; đưa Switch ON/OFF vào dialog cùng Thử giọng và Xong. Record/Cá nhân dùng chung preference/callback hiện có, không đổi nội dung mẫu hoặc gate Trial/Premium. Cập nhật UI test cũ theo hành vi điều hướng; chưa chạy Compose test/compile/thiết bị. Chỉ kiểm tra cú pháp, call sites và resource tĩnh; không build APK.
+
+- Review Cá nhân 30/12/2026: bỏ mục “Widget màn hình chính” và nhánh pin-widget chỉ được gọi từ mục này. Phạm vi là menu Cá nhân; provider/widget đã tồn tại trên launcher không bị xóa trong lượt sửa UI này. Kiểm tra cú pháp/call sites/diff, chưa compile/device, không build APK.
+
+- Review screen capture 30/12/2026: bỏ hai `FLAG_SECURE` còn sót ở ShareStudioActivity (Story/Recap/media picker) và ExportActivity. Main/Camera không bật secure flag, viewer dùng SecureOff; map dùng texture mode, CameraX preview COMPATIBLE. Video review và album viewer chuyển sang XML PlayerView texture_view, fit + controls giữ như trước; Story đã dùng texture_view. Không tự thêm overlay khi chụp/quay. Cần thử video/codec/Compose clipping/FPS-pin và screenshot/screen recorder thật ở các màn/popups sau build. Kiểm tra PSI/XML/resource/call sites/diff; chưa compile/device, không build APK.
+
+- Review Chỉnh sửa hồ sơ 30/12/2026: bỏ supporting note tối đa 40 ký tự và nhãn nhìn thấy “Tên hiển thị”, giữ ô nhập tên/validation/lưu. Nút chữ Đổi ảnh đại diện thay bằng badge pencil ở góc dưới phải avatar với vùng chạm 48 dp, mở cùng image picker; label vẫn có cho TalkBack. Giữ chọn lại/giữ ảnh cũ, Save/Cancel. Kiểm tra PSI/XML/resource/diff, chưa compile/device, không build APK.
+
+- Review Audio sau APK `fa035a28…` (30/12/2026): trạng thái hiển thị bằng loa bật/loa gạch chéo trong row và tiêu đề dialog; bỏ subtitle Đang bật/tắt, dòng Thông báo mỗi kilomet và Switch. Nút Xong thay bằng Bật/Tắt theo hành động ngược trạng thái hiện tại, toggle/persist ngay và giữ popup mở; Thử giọng thay icon micro có nhãn truy cập, vẫn phát TTS mẫu, không thu âm. Hướng dẫn VI/EN dùng “mỗi kilomet”, phần đạp xe thành đoạn mới. SettingsRow thêm modifier tuỳ chọn để giữ stateDescription cho TalkBack, không hiện text trạng thái. UI test row đã cập nhật, chưa chạy; kiểm tra PSI/XML/reference/call sites/diff. Chưa compile/build lượt sửa này, APK đã bàn giao trước không chứa thay đổi.
+
+- Review Ngôn ngữ/Giao diện sau APK 30/12/2026: bỏ Thiết lập, appearance selector 3 mục và language row/hint; header Profile thêm badge VI/EN mở picker 2 radio options, chọn sẵn `AppLanguage.locale(context).language` thay mode `system`. Internal defaults hệ thống và override người dùng được giữ, không reset preference hoặc đổi lifecycle locale. Theme icon toggle chỉ sáng/tối theo trạng thái hiện tại; private notification chuyển vào danh sách chính. Call sites Profile/main/debug preview được cập nhật; PSI 77/0, resource/call-site/diff checks; chưa compile/UI/device, không build APK. Cần thử fresh settings + máy VI/EN, override cũ/system locale/theme thay đổi, chọn/persist/reopen, đổi ngôn ngữ lúc đang ghi và nháy màn hình.
+
+- Review chuông thông báo sau APK 30/12/2026: thêm chuông sau VI/EN và theme ở ngoài cùng phải header Cá nhân. Home/Profile dùng cùng callback mở popup rỗng VI/EN cho cập nhật/giải chạy; bỏ hành vi chuông Home dẫn sang Android Settings. Không badge/sự kiện giả, không thêm SDK push/quyền/traffic/backend. User xác định nội dung cập nhật và giải chạy sẽ dùng sau; feed/push/read-unread chưa triển khai và không được đánh DONE. Kiểm tra PSI/XML/reference/call sites/diff; chưa compile/UI/device, không build APK.
+
+- Review notifications sau APK 30/12/2026: HTML tự chứa [Kinetra_Notifications_Preview.html](Kinetra_Notifications_Preview.html) có thu gọn/mở rộng/lock screen, Sáng/Tối, 3 môn, Pause/Resume/GPS yếu/mô phỏng. Đã render/xem desktop tối và mobile sáng/đạp xe/GPS yếu bằng Firefox. Bỏ option/state/private preference branch trong Android, luôn PUBLIC/full metrics và channel mới PUBLIC. Chưa thay native BigText sang thiết kế mới; chưa xác định nguyên nhân lock-screen bị ẩn trên máy user (thiếu quyền/channel/OEM logs), không tự bypass cài đặt channel. Chi tiết [docs/WORKOUT_NOTIFICATIONS_REVIEW.md](docs/WORKOUT_NOTIFICATIONS_REVIEW.md). PSI 77/0, XML/call sites/JS/HTML/diff checks; chưa compile/device, không build APK.
+
+- Review HTML notification tiếp theo 30/12/2026: bỏ header “Buổi tập đang diễn ra” và cảnh báo GPS lặp phía dưới; chỉ giữ “Đang tập · GPS yếu” góc trên. Nhãn ba trạng thái Đang tập/Tạm dừng/Đã hoàn thành, thêm preview hoàn thành. App mark dùng nguyên hình học logo trong Kinetra_Brand.html thay icon nhịp sóng sai; original assets không đổi. JS/HTML/brand-path checks và render Firefox desktop/GPS yếu đạt; chỉ sửa HTML/tài liệu, không native/build.
+
+- Triển khai native notifications 30/12/2026 theo user chốt HTML: adapter `WorkoutNotifications` + RemoteViews 48/215 dp, header logo Kinetra chuẩn, 3 trạng thái và GPS chỉ ở status; full metrics, Chronometer activeMs, unknown legacy giữ “—”, BigText fallback. “Pace TB” phản ánh đúng metric Rust. Pause/Resume có token theo phase/session/instance để chặn lệnh cũ/nhấn lặp; Finish mở xác nhận khi paused. SAVED đã commit mới post thông báo hoàn thành, discard không post; tap mở đúng active/saved session, bỏ extra sau xử lý. Cảnh báo notification permission/channel/lockscreen restriction với link Settings, không auto pause hoặc override kênh user tắt. `8` host policy tests + `23` Rust session tests pass; PSI `81/0`, XML/refs/RemoteViews ID/height/API checks. `3` SDK tests viết nhưng chưa compile/chạy, chưa native/device/lockscreen, không APK. Chi tiết [docs/WORKOUT_NOTIFICATIONS_REVIEW.md](docs/WORKOUT_NOTIFICATIONS_REVIEW.md).
+
 ### T14 — GPS/khôi phục và điều khiển buổi tập
 
 **P0 · IN_PROGRESS · Rust tests pass; cần trace/thiết bị và T01.**
@@ -255,6 +284,11 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Cách làm: replay cùng fixture và trace thực ba môn, đứng yên, cua, hầm, GPS yếu/mất rồi về, không mạng, pause/resume thủ công, tắt màn hình, kill process/reboot và stale notification command. Giữ monotonic time theo device/boot, không cộng thời gian/quãng đường không quan sát được khi recovery.
 - Xong khi: không tự Pause, không ghost route đứng yên, không nhân phiên/split/lệnh; lưu/mở lại được buổi dài khi offline/tắt màn hình. Sai số ngoài trời thoáng mục tiêu <2% trên tuyến có tham chiếu được ghi lại; vượt thì điều tra, không tự nới ngưỡng.
 - Bằng chứng: trace được user đồng ý dùng và đã xử lý riêng tư, model máy/OS/build/môi trường; chỉ synthetic fixtures thì chưa DONE.
+
+- Cập nhật 30/12/2026 theo yêu cầu “mượt như Google Maps”: adapter Android chung `WorkoutLocationSource` ưu tiên Fused Location (Play services Location 21.4.0), GPS dự phòng khi không hỗ trợ/lỗi/im lặng; watchdog và retry sau khi bật lại vị trí/quyền, generation guard loại callback cũ. Preview nhường nguồn cho foreground service trước Start; mất GPS/mạng không đổi phase.
+- Hiển thị: vị trí raw riêng với route/metrics Rust, giữ vị trí cuối khi stale, vòng sai số và màu stale; tween marker/camera 700 ms, giữ anchor cho jitter nhỏ, không tự fit toàn tuyến mỗi fix; pan tay ngưng follow đến khi recenter. Không dùng tween để ingest/lưu route/tính km, không ép tuyến vào đường phố hoặc tự đoán chuyển động khi mất tín hiệu. Giữ nguyên accuracy gate metrics Rust ≤10 m.
+- Bằng chứng lượt này: 12 JVM policy tests (3 setup, 4 delivery, 5 display) chạy trực tiếp với Kotlin compiler/JUnit, không Gradle/app; 23 Rust session tests pass; Kotlin PSI 75 files/0 parse errors và đối chiếu API MapLibre 13.8.1 cached. Chưa resolve/compile dependency Android mới, chưa chạy SDK/device hoặc đo FPS/pin/sai số. Chi tiết: [docs/GPS_LOCATION_REVIEW.md](docs/GPS_LOCATION_REVIEW.md).
+- Tiếp theo: khi user yêu cầu build, compile và kiểm thử task/callback race, không GMS, precise/approximate/revoke/restore, GPS/network off/on, màn hình tắt và handoff; so trace cùng máy/tuyến với app tham chiếu. Chỉ nghiệm thu độ mượt/độ chính xác sau bằng chứng thiết bị, không cam kết tương đương Google Maps từ source/host tests.
 
 ### T15 — Offline map và dữ liệu vùng
 
@@ -355,3 +389,35 @@ Chỉ hỏi user thông tin thực sự chặn bước kế tiếp; không yêu 
 | 29/12/2026 | Lập v1 sau review kiến trúc, baseline `d1bce68`. Ghi rõ core reuse khác data sync; ưu tiên hợp đồng và identity trước cloud/wear/iOS. | Chỉ thay tài liệu/chỉ dẫn, không build/deploy. Lượt tiếp theo: T02 và phần rà source T01; các build/service vẫn chờ điều kiện nêu trên. |
 | 29/12/2026 | T21 DONE: README thành trang giới thiệu sản phẩm; tài liệu kỹ thuật chuyển sang DEVELOPMENT, có bản lưu lịch sử. Đây là đổi phạm vi theo yêu cầu user, không thay thứ tự core/sync. | Kiểm tra link/ảnh nội bộ và diff; không build/deploy. Chưa commit/push. Tiếp theo T02 và phần rà T01. |
 | 30/12/2026 | T20 vẫn BLOCKED: bổ sung bảng đã làm/chưa làm cho T01–T21, thống kê trạng thái và cổng R1–R6. D07 ghi rõ không tự bỏ task khỏi điều kiện hoàn tất; thêm D08 cho phát hành iOS. T21 xác nhận đã ở main qua `5d67d3d`. | Chỉ thay tài liệu/chỉ dẫn; kiểm tra task IDs/status/count/checklist/links và diff. Không build/deploy. User đã yêu cầu push main. Tiếp theo T02 và phần rà T01. |
+
+| 30/12/2026 | T14: rà nguồn vị trí và sửa retry/provider recovery của TrackingService; fused location còn chưa triển khai. | Kotlin syntax/diff checks; chưa compile hoặc test thiết bị, không build APK. Tiếp theo thiết kế adapter hợp nhất và replay/thiết bị phục hồi GPS. |
+
+| 30/12/2026 | T14 vẫn IN_PROGRESS: theo yêu cầu mới, triển khai Fused Location + GPS dự phòng cho preview/service, tách vị trí hiển thị khỏi route, tween/follow/accuracy/stale và bỏ rebuild hình học khi route không đổi. Cập nhật inventory/privacy drafts. | 12 JVM pure policy tests và 23 Rust session tests pass; PSI 75/0; MapLibre API inspection và diff check. Không APK/Gradle build, chưa SDK/device; xem GPS_LOCATION_REVIEW. Tiếp theo compile/device T01/T14 khi user yêu cầu build, backlog nền tảng T02 vẫn chưa DONE. |
+
+| 30/12/2026 | T13 giữ CODE_READY: user điều chỉnh yêu cầu thành chọn Tuần/Tháng; giữ tháng, thêm tuần ảnh lớn 2 cột, lưu preference, summary/recap theo kỳ, thumbnail tuần rõ hơn. Tài nguyên HTML gốc không sửa. | 6 JVM geometry + 11 Rust analytics tests pass; PSI 77/0 và kiểm tra tài nguyên tĩnh; chưa compile/UI/device, không build APK. Tiếp theo nghiệm thu T13 khi build được yêu cầu; T02 vẫn trong backlog nền tảng. |
+
+| 30/12/2026 | T13 giữ CODE_READY: Thông báo giọng nói đổi thành hàng chevron như settings khác; bấm mở dialog có ON/OFF và Thử giọng, thay yêu cầu switch trực tiếp trước đây. | PSI/call sites/resource/diff checks; UI test cập nhật nhưng chưa chạy, chưa compile/device, không build APK. Tiếp theo nghiệm thu bật/tắt/persist hai màn và thử giọng khi build được yêu cầu. |
+
+| 30/12/2026 | T13 giữ CODE_READY: bỏ mục Widget màn hình chính khỏi Cá nhân, dọn callback pin-widget của mục đã bỏ. | Kiểm tra tĩnh/call sites/diff; chưa compile/device, không build APK. Tiếp theo tiếp tục review UI và nghiệm thu khi user yêu cầu build. |
+
+| 30/12/2026 | T13 giữ CODE_READY: toàn bộ UI do Kinetra sở hữu cho phép screenshot/screen recording; bỏ secure flags ở Story/Recap/Export, video review/viewer dùng TextureView. | Rà secure flags/capture callbacks và XML/PSI/reference/diff; chưa compile/chụp/quay trên thiết bị, không build APK. Tiếp theo T13 nghiệm thu capture thật khi user yêu cầu build. |
+
+| 30/12/2026 | T13 giữ CODE_READY: gọn popup hồ sơ, bỏ note/label tên, icon sửa chồng góc avatar thay nút đổi ảnh chữ. | Kiểm tra cú pháp/XML/resource tĩnh; chưa compile/UI/device, không build APK. Tiếp theo nghiệm thu avatar picker/save/name/IME/theme theo T13 khi user yêu cầu build. |
+
+| 30/12/2026 | User yêu cầu build APK: build debug tích lũy pass; sửa Gradle Properties import và Firebase BoM compatibility, cập nhật build report/inventory. T01/T13 vẫn CODE_READY, T14 IN_PROGRESS; không đổi NOT_READY. | APK chuẩn 61.482.801 byte, SHA-256 fa035a28eb10cd5ceefe58ec27a48475261ae24609cc98be1fdf434a35b8e8b0; signing/alignment pass. Chưa unit/Compose/lint/device, không install/push/deploy. Tiếp theo T01/T13/T14 nghiệm thu runtime và backlog T02. |
+
+| 30/12/2026 | T13 giữ CODE_READY: sau APK, chỉnh Audio lần tiếp theo theo screenshot: icon bật/tắt thay subtitle; action Bật/Tắt thay Xong; icon micro thử TTS; hướng dẫn mỗi kilomet và xuống dòng đạp xe. | PSI 77/0, XML/VI–EN/reference/diff; UI test cập nhật chưa chạy; chưa compile/build/device. Tiếp theo tiếp tục review, chờ user yêu cầu build tích lũy mới. |
+
+| 30/12/2026 | T13 giữ CODE_READY: gọn Cá nhân, badge VI/EN ở header, 2 lựa chọn ngôn ngữ không hint/system; bỏ Thiết lập/appearance selector, default system nội bộ giữ đến khi chọn. | PSI 77/0 và static resources/call sites/diff; chưa compile/device, không build APK. APK fa035a28… vẫn là bản trước lượt sửa. Tiếp theo tiếp tục review, chờ build tích lũy mới và nghiệm thu T13. |
+
+| 30/12/2026 | T13 giữ CODE_READY: thêm icon chuông ngoài cùng phải Cá nhân và dùng chung cửa vào thông báo với Home, tạm là empty popup cho nội dung tương lai. | Kiểm tra tĩnh PSI/XML/reference/diff; chưa compile/device, không build APK. Feed/push thông báo cập nhật/giải chạy chưa làm. Tiếp theo tiếp tục review và nghiệm thu layout/header khi user yêu cầu build. |
+
+| 30/12/2026 | T13 giữ CODE_READY: gửi HTML notification thu gọn/mở rộng/lock screen trước; bỏ hoàn toàn option riêng tư và nhánh ẩn chỉ số Android, khai báo PUBLIC. Layout native mới chưa triển khai. | HTML render desktop/mobile + static JS/assets; Kotlin PSI 77/0 và resource/call-site/diff; không compile/build/device. Chưa kết luận vì sao lock screen máy user ẩn. Tiếp theo nhận góp ý HTML và triển khai/nghiệm thu native notification theo T13/T14. |
+
+| 30/12/2026 | T13 giữ CODE_READY: sửa HTML notification theo góp ý, bỏ header/trùng GPS, logo gốc, nhãn Đang tập/Tạm dừng/Đã hoàn thành. | JS/HTML/brand-path checks và render desktop tối/GPS yếu; không native/compile/APK. Tiếp theo user review mẫu và triển khai layout native sau góp ý. |
+
+| 30/12/2026 | User chốt mẫu và yêu cầu đưa notification vào app: native compact/expanded/completed, Chronometer thật, metrics Rust, hành động an toàn, mở session và Settings khi bị chặn. T13 giữ CODE_READY, T14 IN_PROGRESS. | 8 JVM policy + 23 Rust session tests pass; PSI 81/0, XML/EN–VI/refs/RemoteViews bounds/API checks. 3 SDK tests mới chưa chạy, chưa compile/device; không APK/push/deploy. Tiếp theo nghiệm thu Android theo T01/T13/T14 khi user yêu cầu build, release vẫn NOT_READY. |
+
+| 30/12/2026 | Hoàn tất lượt notification native và build APK tích lũy theo yêu cầu user. T13 CODE_READY/T14 IN_PROGRESS, release NOT_READY. | AssembleDebug pass 56s; 11 Android JVM tests pass (8 policy + 3 Robolectric SDK35/RemoteViews); signature/zipalign16KiB pass. APK 61.498.387 byte, SHA256 9f3f2501…443d70e. Xem docs/BUILD_REPORT.md. Chưa cài/nghiệm thu điện thoại, lock screen/OEM và background; không commit/push. |
+
+| 30/12/2026 | User yêu cầu commit/push toàn bộ thay đổi tích lũy lên main: GPS, Calendar, UI/media/audio/profile và native workout notifications cùng tài liệu/resource. | APK và 11 notification JVM tests đã pass như BUILD_REPORT; diff whitespace pass. Giữ các cổng nghiệm thu/device chưa hoàn tất; không đưa APK/cache vào Git. |

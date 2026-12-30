@@ -1,5 +1,11 @@
 # Một nút Start và công tắc giọng nói trực tiếp — sau APK 11:01 ngày 29/12/2026
 
+> **Review mới nhất sau APK 30/12/2026 (`fa035a28…`):** thay subtitle trạng thái bằng icon loa bật/tắt ở row/tiêu đề dialog. Bỏ dòng Thông báo mỗi kilomet + trạng thái và Switch trong dialog; nút Xong thành Bật/Tắt (hành động ngược trạng thái), toggle/persist qua callback hiện có, giữ dialog mở để nút/icon đổi ngay. Thử giọng thành icon micro 48 dp với contentDescription; vẫn gọi TTS preview, không xin quyền microphone/thu âm, không đổi preference. VI/EN dùng “mỗi kilomet”, phần đạp xe xuống đoạn mới. Status vẫn có stateDescription cho TalkBack. Cập nhật UI test cũ, chưa chạy; PSI 77/0 và XML/locale/reference/diff đạt, chưa compile/build/device. Các mô tả switch trực tiếp hoặc switch trong dialog phía dưới là lịch sử.
+
+
+> **Cập nhật source 30/12/2026:** user đổi yêu cầu giọng nói: hàng điều hướng có chevron, bấm mở dialog có Switch ON/OFF + Thử giọng + Xong. Phần mô tả switch trực tiếp/gear dưới đây là lịch sử và đã được thay thế. Record và Cá nhân dùng `SettingsRow` chung, bấm hàng không tự bật/tắt; dialog gọi `setAudioEnabled` để cập nhật cả state và preference. Câu thử và điều kiện Trial/Premium không đổi. Cập nhật test UI từ switch/gear sang mở tùy chọn và phản ánh trạng thái; test chưa chạy, source chưa compile/kiểm thử Android, không build APK. Theo dõi nghiệm thu tại T13 trong [kế hoạch](../KINETRA_EXECUTION_PLAN.md).
+
+
 Người dùng đã chấp thuận đề xuất thay hành vi nút giữa trước đó. Trạng thái: sửa nguồn, **chưa compile/build/test**.
 
 ## Một nơi Start

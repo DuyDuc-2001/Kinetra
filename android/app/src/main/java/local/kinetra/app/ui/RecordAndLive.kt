@@ -25,7 +25,7 @@ import uniffi.kinetra_core.*
     onStart: () -> Unit, onCancel: () -> Unit, onMaps: () -> Unit,
     audioEnabled: Boolean, onAudio: () -> Unit,
     preview: SetupGpsState = SetupGpsState(), onEnableLocation: () -> Unit = {}, onRequestLocationPermission: () -> Unit = {},
-    onAudioEnabledChange: (Boolean) -> Unit = {}) {
+) {
     PageHeader(tr(R.string.ui_start_workout_e4cc99)) { RoundAction(R.drawable.ic_map, tr(R.string.ui_offline_maps_13bd4b), onMaps) }
     Spacer(Modifier.height(14.dp))
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
@@ -47,10 +47,6 @@ import uniffi.kinetra_core.*
     Spacer(Modifier.height(14.dp))
     KCard {
         Box {
-            val position = remember(preview.fix, preview.status) {
-                preview.fix?.takeIf { preview.status == SetupGpsStatus.GOOD || preview.status == SetupGpsStatus.WEAK }
-                    ?.let { listOf(RoutePoint(it.latitude, it.longitude, 0L, it.elapsedMs)) }.orEmpty()
-            }
             val statusLabel = when (preview.status) {
                 SetupGpsStatus.SEARCHING -> tr(R.string.ui_acquiring_gps_76bbe8)
                 SetupGpsStatus.GOOD -> tr(R.string.ui_good_gps_06030d)
@@ -60,8 +56,8 @@ import uniffi.kinetra_core.*
                 SetupGpsStatus.PERMISSION_REQUIRED -> tr(R.string.preview_location_permission)
                 SetupGpsStatus.UNAVAILABLE -> tr(R.string.preview_gps_unavailable)
             }
-            RouteMap(position, Modifier.fillMaxWidth().height(360.dp), showHint = false,
-                emptyLabel = statusLabel, cameraKey = "setup-preview")
+            RouteMap(emptyList(), Modifier.fillMaxWidth().height(360.dp), showHint = false,
+                emptyLabel = statusLabel, cameraKey = "setup-preview", liveFix = preview.fix, followLatest = true)
             val action = when (preview.status) {
                 SetupGpsStatus.DISABLED -> onEnableLocation
                 SetupGpsStatus.PERMISSION_REQUIRED -> onRequestLocationPermission
@@ -87,7 +83,7 @@ import uniffi.kinetra_core.*
     }
     Spacer(Modifier.height(14.dp))
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {
-        AudioCoachSettingsRow(audioEnabled, onAudioEnabledChange, onAudio, divider = false)
+        AudioCoachSettingsRow(audioEnabled, onAudio, divider = false)
     } }
     Spacer(Modifier.height(14.dp))
     if (countdown == 0) PrimaryAction(tr(R.string.ui_start_8fc382, sport.label().lowercase()), R.drawable.ic_play, onStart, Modifier.fillMaxWidth())
@@ -98,6 +94,8 @@ import uniffi.kinetra_core.*
     s: ActivitySnapshot, route: List<RoutePoint>, recovery: Boolean, locked: Boolean, error: String?,
     onBack: () -> Unit, onLock: () -> Unit, onPauseResume: () -> Unit, onFinish: () -> Unit,
     onQuickStatus: () -> Unit, onLayers: () -> Unit, onClearError: () -> Unit, onCamera: () -> Unit = {},
+    liveFix: SetupGpsFix? = null, locationWarning: String? = null,
+    notificationWarning: String? = null, onNotificationSettings: () -> Unit = {},
 ) {
     val recording = s.phase == Phase.RECORDING
     val paused = s.phase == Phase.MANUAL_PAUSED || s.phase == Phase.AUTO_PAUSED
@@ -105,7 +103,8 @@ import uniffi.kinetra_core.*
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
         val mapHeight = if (panelHeightPx > 0) (maxHeight-with(density) { panelHeightPx.toDp() }).coerceAtLeast(1.dp) else maxHeight*.62f
-        RouteMap(route, Modifier.fillMaxWidth().height(mapHeight), showHint = false, cameraKey = s.sessionId)
+        RouteMap(route, Modifier.fillMaxWidth().height(mapHeight), showHint = false, cameraKey = s.sessionId,
+            liveFix = liveFix, followLatest = true)
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 11.dp, end = 11.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             RoundAction(R.drawable.ic_chevron_down, tr(R.string.ui_back_to_home_86376d), onBack)
@@ -143,6 +142,13 @@ import uniffi.kinetra_core.*
                     tr(R.string.ui_the_timer_keeps_running_distance_updates_when_gp_3460bb, s.gpsQuality.label()),
                     Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                locationWarning?.let { Text(it, Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                notificationWarning?.let { message ->
+                    Text(message, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = onNotificationSettings) { Text(tr(R.string.notice_settings)) }
+                }
                 error?.let { ErrorNotice(it, onClearError) }
                 if (s.sport == Sport.WALKING) {
                     Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {

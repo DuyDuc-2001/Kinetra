@@ -1,10 +1,12 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val commerceProperties = java.util.Properties().apply {
+val commerceProperties = Properties().apply {
     rootProject.file("commerce.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
 fun commerceValue(key: String): String = providers.gradleProperty("kinetra.$key")
@@ -57,7 +59,8 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.android.gms:play-services-location:21.4.0")
+    implementation(platform("com.google.firebase:firebase-bom:34.18.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-functions")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")

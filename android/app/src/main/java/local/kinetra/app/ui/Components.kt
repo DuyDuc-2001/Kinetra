@@ -103,9 +103,9 @@ fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_sport_running; Sp
 }
 
 @Composable fun SettingsRow(@DrawableRes icon: Int, title: String, onClick: () -> Unit,
-    subtitle: String? = null, divider: Boolean = true, trailing: @Composable (() -> Unit)? = null) {
+    subtitle: String? = null, divider: Boolean = true, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
     Column {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 14.dp).heightIn(min = 27.dp),
+        Row(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 14.dp).heightIn(min = 27.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Glyph(icon, color = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
