@@ -1,7 +1,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="@drawable/widget_card">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-        <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/kinetra_mark" android:contentDescription="Kinetra" />
-        <ImageView android:layout_width="86dp" android:layout_height="24dp" android:layout_marginStart="7dp" android:src="@drawable/kinetra_wordmark" android:contentDescription="Kinetra" />
+        <ImageView android:layout_width="40dp" android:layout_height="40dp" android:src="@drawable/official_logo" android:scaleType="fitCenter" android:contentDescription="Kinetra" />
         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="end" android:id="@+id/widget_period" android:text="@string/ui_last_7_days_294086" android:textColor="#64748B" android:textSize="11sp" />
     </LinearLayout>
     <TextView android:id="@+id/widget_distance" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:text="Kinetra" android:textColor="#1263FA" android:fontFamily="@font/be_vietnam_pro_800" android:textSize="30sp" android:maxLines="1" />

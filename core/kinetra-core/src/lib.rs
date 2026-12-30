@@ -1,4 +1,8 @@
 mod analytics;
+mod body;
+pub use body::{
+    validate_body_measurements, BodyProfile, BodyProfileStatus, BodySex, BodyValidation,
+};
 mod engine;
 mod journal;
 mod models;
@@ -65,7 +69,7 @@ impl ActivityCore {
         let connection = Connection::open(path)?;
         connection.busy_timeout(std::time::Duration::from_secs(5))?;
         let version: i64 = connection.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version > 5 {
+        if version > 6 {
             return Err(CoreError::Storage);
         }
         connection.execute_batch("PRAGMA journal_mode=WAL;
@@ -98,7 +102,8 @@ impl ActivityCore {
         // values remain absent/None; v2 apps must not reopen and erase it.
         journal::migrate(&connection)?;
         sharing::migrate(&connection)?;
-        connection.pragma_update(None, "user_version", 5)?;
+        body::migrate(&connection)?;
+        connection.pragma_update(None, "user_version", 6)?;
         Ok(Self {
             connection: Mutex::new(connection),
             user_id,
@@ -144,13 +149,20 @@ impl ActivityCore {
         if active {
             return Err(CoreError::AlreadyActive);
         }
-        let state = State::new(
+        let mut state = State::new(
             session_id.clone(),
             sport,
             utc_ms,
             mono_ms,
             boot_id,
             timezone_id,
+        );
+        state.energy_model_version = 1;
+        state.energy_weight_kg = Some(
+            self.body_from_db(&tx)?
+                .profile
+                .map(|p| p.weight_kg)
+                .unwrap_or(57.0),
         );
         tx.execute("INSERT INTO activities(id,user_id,started_utc_ms,active,checkpoint) VALUES(?1,?2,?3,1,?4)",
             params![session_id, self.user_id, utc_ms, serde_json::to_string(&state)?])?;

@@ -48,6 +48,7 @@ class KinetraApp : Application() {
 
 data class AppState(
     val ready: Boolean = false,
+    val bodyProfile: BodyProfileStatus? = null,
     val current: ActivitySnapshot? = null,
     val history: List<ActivitySnapshot> = emptyList(),
     val route: List<RoutePoint> = emptyList(),
@@ -102,7 +103,7 @@ class ActivityRepository(context: Context) {
                     }
                 }
                 val active = core.activeSession()?.let { core.recover(it.sessionId, now(), bootId) }
-                mutable.value = AppState(ready = true, current = active, history = core.history(), recovery = active != null, journalAccess = core.journalAccess(System.currentTimeMillis()))
+                mutable.value = AppState(ready = true, bodyProfile = core.bodyProfile(), current = active, history = core.history(), recovery = active != null, journalAccess = core.journalAccess(System.currentTimeMillis()))
                 scope.launch { runCatching { KinetraWidgets.update(appContext) } }
             }.onFailure { fail(it) }
         }
@@ -272,6 +273,23 @@ class ActivityRepository(context: Context) {
     suspend fun cancelCapture(item: MediaItem) = withContext(dispatcher) {
         core.abandonMedia(item.id)
         mediaFiles.remove(item)
+    }
+
+    suspend fun saveBodyProfile(profile: BodyProfile) = withContext(dispatcher) {
+        val saved = core.saveBodyProfile(profile, System.currentTimeMillis())
+        mutable.value = mutable.value.copy(bodyProfile = saved)
+    }
+    suspend fun skipBodyProfile() = withContext(dispatcher) {
+        mutable.value = mutable.value.copy(bodyProfile = core.skipBodyProfile())
+    }
+    suspend fun clearBodyProfile() = withContext(dispatcher) {
+        mutable.value = mutable.value.copy(bodyProfile = core.clearBodyProfile())
+    }
+
+    suspend fun deleteActiveMedia(session: String, id: String) = withContext(dispatcher) {
+        val item = core.deleteActiveMedia(session, id)
+        mutable.value = mutable.value.copy(mediaRevision = mutable.value.mediaRevision + 1)
+        mediaFiles.removeAccepted(item)
     }
 
     suspend fun dashboardSummary(today: java.time.LocalDate): DashboardSummary = withContext(sharingDispatcher) {

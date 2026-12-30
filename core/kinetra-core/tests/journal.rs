@@ -211,6 +211,13 @@ fn another_user_cannot_read_media_or_reserve_for_a_foreign_session() {
         .reserve_media(request("a-session", "intruder", MediaKind::Photo, UTC, 0))
         .is_err());
     assert!(b.complete_media("photo".into(), None).is_err());
+    assert!(b
+        .delete_active_media("a-session".into(), "photo".into())
+        .is_err());
+    assert!(b
+        .delete_active_media("b-session".into(), "photo".into())
+        .is_err());
+    assert_eq!(a.session_media("a-session".into(), UTC).unwrap().len(), 1);
     command(&a, "a-session", CommandKind::Finish, 1000);
     drop(a);
     let reopened = ActivityCore::open(path, "a".into()).unwrap();
@@ -297,4 +304,61 @@ fn verified_trial_before_any_local_workout_restores_existing_account_trial() {
         .apply_verified_trial(UTC + 1000, UTC + 1000 + HOURS_72, UTC)
         .is_err());
     assert!(c.apply_verified_trial(UTC, UTC + 1000, UTC).is_err());
+}
+
+#[test]
+fn delete_ready_moment_during_recording_and_pause_preserves_workout() {
+    let c = core();
+    start(&c, "live", UTC, 0);
+    for (id, kind) in [("photo", MediaKind::Photo), ("video", MediaKind::Video)] {
+        c.reserve_media(request("live", id, kind.clone(), UTC, 0))
+            .unwrap();
+        c.complete_media(
+            id.into(),
+            if kind == MediaKind::Video {
+                Some(1000)
+            } else {
+                None
+            },
+        )
+        .unwrap();
+    }
+    c.delete_active_media("live".into(), "photo".into())
+        .unwrap();
+    assert!(c
+        .journal_note("live".into(), UTC)
+        .unwrap()
+        .cover_media_id
+        .is_none());
+    assert_eq!(c.session_media("live".into(), UTC).unwrap().len(), 1);
+    assert!(c.authorized_media("photo".into(), UTC).is_err());
+    command(&c, "live", CommandKind::Pause, 1000);
+    c.delete_active_media("live".into(), "video".into())
+        .unwrap();
+    assert!(c.session_media("live".into(), UTC).unwrap().is_empty());
+    command(&c, "live", CommandKind::Resume, 2000);
+    command(&c, "live", CommandKind::Finish, 3000);
+    assert_eq!(c.history().unwrap().len(), 1);
+}
+
+#[test]
+fn delete_active_moment_rejects_saved_session_and_pending_capture() {
+    let c = core();
+    start(&c, "live", UTC, 0);
+    c.reserve_media(request("live", "pending", MediaKind::Photo, UTC, 0))
+        .unwrap();
+    assert!(c
+        .delete_active_media("live".into(), "pending".into())
+        .is_err());
+    c.complete_media("pending".into(), None).unwrap();
+    command(&c, "live", CommandKind::Finish, 1000);
+    assert!(c
+        .delete_active_media("live".into(), "pending".into())
+        .is_err());
+    assert_eq!(c.session_media("live".into(), UTC).unwrap().len(), 1);
+    start(&c, "next", UTC + 2000, 2000);
+    assert!(c
+        .delete_active_media("next".into(), "pending".into())
+        .is_err());
+    assert_eq!(c.session_media("live".into(), UTC).unwrap().len(), 1);
 }

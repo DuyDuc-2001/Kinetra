@@ -21,4 +21,5 @@
     <string name="notice_access_channel">Kênh thông báo buổi tập đang bị tắt. Bạn có thể bật lại trong Cài đặt; buổi tập vẫn tiếp tục.</string>
     <string name="notice_access_lock">Android đang hạn chế nội dung thông báo trên màn hình khóa. Kiểm tra cài đặt hiển thị thông báo buổi tập.</string>
     <string name="notice_settings">Cài đặt thông báo</string>
+    <string name="notice_access_silent">Kênh buổi tập đang ở mức im lặng hoặc thu nhỏ. Máy có thể ẩn trên màn hình khóa. Trong cài đặt thông báo, cho phép hiện trên màn hình khóa và kiểm tra tùy chọn ẩn thông báo im lặng.</string>
 </resources>

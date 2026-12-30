@@ -29,6 +29,11 @@ internal class SessionMediaFiles(private val context: Context) {
     }
     suspend fun remove(item: MediaItem) = withContext(Dispatchers.IO) { directory(item).deleteRecursively(); Unit }
 
+    suspend fun removeAccepted(item: MediaItem) = withContext(Dispatchers.IO) {
+        val folder = directory(item)
+        check(!folder.exists() || folder.deleteRecursively()) { "Could not delete media files" }
+    }
+
     suspend fun finish(item: MediaItem): Long? = withContext(Dispatchers.IO) {
         val source = original(item)
         check(source.isFile && source.length() > 0)

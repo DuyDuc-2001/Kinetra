@@ -38,3 +38,20 @@ Compile/resources/build và policy + SDK/RemoteViews tests đã pass. Còn thử
 User đã yêu cầu build sau lượt source: APK debug build thành công (xem [BUILD_REPORT.md](BUILD_REPORT.md)), chữ ký/zipalign pass. Không cài app, push hoặc deploy. T13 giữ CODE_READY, T14 IN_PROGRESS và release vẫn NOT_READY.
 
 API tham chiếu: [custom layouts và giới hạn Android](https://developer.android.com/develop/ui/views/notifications/custom-notification), [RemoteViews](https://developer.android.com/reference/android/widget/RemoteViews), [quyền notification/FGS](https://developer.android.com/develop/ui/views/notifications/notification-permission), [channels và lựa chọn user](https://developer.android.com/develop/ui/views/notifications/channels).
+
+
+## Review màn hình khóa sau APK 15:11
+
+User xác nhận notification drawer chạy nhưng lock screen chưa hiện. Chưa có model/Android/cấu hình keyguard, nên không coi LOW là nguyên nhân đã xác nhận. Source tiếp theo thêm publicVersion native chuẩn cùng summary/action, cho SystemUI dùng public counterpart, không phụ thuộc custom RemoteViews ở nhánh này. Đây không phải widget riêng và không override quyền lock screen.
+
+Kênh NEW dùng DEFAULT, sound=null/vibration=false; ID tracking giữ nguyên, Android không nâng importance kênh cũ. Với LOW/MIN app cảnh báo khả năng silent notifications bị ẩn và mở Settings để user kiểm tra lock screen/importance/global silent rules. Không thay ID/xóa channel để lách lựa chọn cũ. Bản source này chưa compile/build/device; test publicVersion đã cập nhật chưa chạy, không dùng kết quả 11 test của APK cũ làm bằng chứng cho sửa mới.
+
+
+### Review bỏ icon bộ môn
+
+Theo user duyệt 30/12: compact/expanded đã bỏ ImageView bộ môn và margin đi kèm; bỏ sport bitmap/cache ở renderer. Chỉ còn icon ứng dụng của SystemUI và tên môn bằng chữ, cho recording/paused/completed; publicVersion/fallback cũng không thêm icon môn. Icon bộ môn trong app không đổi. Chưa compile/build/device, kiểm tra XML/Kotlin syntax/reference/diff.
+
+
+### Build tích lũy15:54
+
+Native/publicVersion/icon mới/không icon bộ môn đã compile+build APK; 11 tests policy/RemoteViews/publicVersion pass lại cùng 3body form tests. Các dòng chưa compile của lượt source phía trên là lịch sử. Chưa nghiệm thu SystemUI/lockscreen/OEM thật; chi tiết BUILD_REPORT.

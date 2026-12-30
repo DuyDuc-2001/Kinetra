@@ -58,7 +58,7 @@ internal fun recapOverlaps(tiles: List<RecapTile>): Boolean = tiles.indices.any 
 internal class ShareCanvas(private val context: Context) {
     private val medium = ResourcesCompat.getFont(context,R.font.be_vietnam_pro_500)!!
     private val bold = ResourcesCompat.getFont(context,R.font.be_vietnam_pro_800)!!
-    private val wordmark = ContextCompat.getDrawable(context,R.drawable.kinetra_wordmark)!!
+    private val wordmark = ContextCompat.getDrawable(context,R.drawable.official_logo)!!
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     fun drawBackground(canvas: Canvas, width: Int, height: Int, image: Bitmap?, dim: Boolean) {
         paint.reset(); paint.isAntiAlias=true
@@ -123,8 +123,8 @@ internal class ShareCanvas(private val context: Context) {
     private fun logo(canvas: Canvas,rect: RectF) {
         paint.reset();paint.isAntiAlias=true;paint.color=Color.WHITE
         canvas.drawRoundRect(rect,40f,40f,paint)
-        // Preserve the supplied vector wordmark aspect ratio exactly.
-        val h=rect.height()*.62f; val w=h*wordmark.intrinsicWidth/wordmark.intrinsicHeight
+        // Preserve the official logo aspect ratio without cropping or tinting.
+        val h=rect.height()*.9f; val w=h*wordmark.intrinsicWidth/wordmark.intrinsicHeight
         wordmark.setBounds((rect.centerX()-w/2).toInt(),(rect.centerY()-h/2).toInt(),(rect.centerX()+w/2).toInt(),(rect.centerY()+h/2).toInt())
         wordmark.draw(canvas)
     }

@@ -18,6 +18,11 @@ pub struct State {
     #[serde(default)]
     pub route_break_pending: bool,
     pub split_moving_ms: i64,
+    // None is the legacy fixed-rate calorie model; Some freezes the v1 active-energy weight.
+    #[serde(default)]
+    pub energy_weight_kg: Option<f64>,
+    #[serde(default)]
+    pub energy_model_version: u32,
 }
 
 impl State {
@@ -57,6 +62,8 @@ impl State {
             segment: 0,
             route_break_pending: false,
             split_moving_ms: 0,
+            energy_weight_kg: None,
+            energy_model_version: 0,
         }
     }
 
@@ -305,7 +312,10 @@ impl State {
         s.avg_speed_mps = (s.moving_ms > 0).then(|| s.distance_m / (s.moving_ms as f64 / 1000.0));
         s.pace_sec_per_km =
             (s.distance_m > 0.0 && s.moving_ms > 0).then(|| s.moving_ms as f64 / s.distance_m);
-        s.estimated_kcal = s.distance_m / 1000.0 * s.sport.kcal_per_km();
+        s.estimated_kcal = match (self.energy_model_version, self.energy_weight_kg) {
+            (1, Some(weight)) => crate::body::active_kcal(weight, s.sport, s.distance_m, s.moving_ms),
+            _ => s.distance_m / 1000.0 * s.sport.kcal_per_km(),
+        };
     }
 }
 

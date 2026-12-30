@@ -545,4 +545,8 @@
     <string name="audio_disable">Turn off</string>
     <string name="notification_center_title">Notifications</string>
     <string name="notification_center_empty">No notifications yet. App updates and running events will be added here.</string>
+    <string name="live_media_title">Moments · %1$d</string>
+    <string name="live_media_delete">Delete photo/video</string>
+    <string name="live_media_confirm">Delete this moment from your workout and device?</string>
+    <string name="live_media_error">Could not open or update workout moments. Try again.</string>
 </resources>

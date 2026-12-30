@@ -22,7 +22,7 @@ internal fun LoginScreen(onContinueLocally: () -> Unit, onGoogle: () -> Unit = {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Spacer(Modifier.height(24.dp))
-            Image(painterResource(R.drawable.kinetra_mark), contentDescription = "Kinetra",
+            Image(painterResource(R.drawable.official_logo), contentDescription = "Kinetra",
                 modifier = Modifier.size(72.dp).align(Alignment.CenterHorizontally))
             Text(tr(R.string.auth_title), style = MaterialTheme.typography.headlineLarge)
             Text(tr(R.string.auth_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)

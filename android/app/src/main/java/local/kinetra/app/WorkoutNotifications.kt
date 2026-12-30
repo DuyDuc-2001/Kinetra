@@ -8,11 +8,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -25,7 +20,6 @@ import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import local.kinetra.app.ui.SportIconAssets
 import local.kinetra.app.ui.shortDuration
 import uniffi.kinetra_core.ActivitySnapshot
 import uniffi.kinetra_core.GpsQuality
@@ -35,12 +29,14 @@ import uniffi.kinetra_core.Sport
 /** Android UI adapter. Core snapshots remain the only source of workout metrics and phase. */
 internal class WorkoutNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
-    private val icons = mutableMapOf<Sport, Bitmap>()
 
     fun ensureChannel() {
         // Reuse the existing ID. Never replace a blocked channel to override a user's choice.
         manager.createNotificationChannel(NotificationChannel(TrackingService.CHANNEL,
-            tr(R.string.ui_workout_in_progress_7b6458), NotificationManager.IMPORTANCE_LOW).apply {
+            tr(R.string.ui_workout_in_progress_7b6458), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            // Visible by default for NEW installs, without sound/vibration. Existing channel choices remain owned by Android/user.
+            setSound(null, null)
+            enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setShowBadge(false)
         })
@@ -55,6 +51,7 @@ internal class WorkoutNotifications(private val context: Context) {
         if (channel.importance == NotificationManager.IMPORTANCE_NONE) return tr(R.string.notice_access_channel)
         if (channel.lockscreenVisibility == Notification.VISIBILITY_SECRET ||
             channel.lockscreenVisibility == Notification.VISIBILITY_PRIVATE) return tr(R.string.notice_access_lock)
+        if (channel.importance < NotificationManager.IMPORTANCE_DEFAULT) return tr(R.string.notice_access_silent)
         return null // Global/OEM lock-screen restrictions are not reliably queryable here.
     }
 
@@ -64,7 +61,7 @@ internal class WorkoutNotifications(private val context: Context) {
         val open = openIntent(sessionId, complete)
         val status = snapshot?.let(::status) ?: tr(R.string.ui_preparing_gps_recording_3d189e)
         val builder = NotificationCompat.Builder(context, TrackingService.CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification) // Original Kinetra mark, not an activity-wave icon.
+            .setSmallIcon(R.drawable.ic_notification) // Monochrome alpha silhouette derived from the official logo for Android SystemUI.
             .setContentTitle(snapshot?.sport?.label() ?: "Kinetra")
             .setContentText(snapshot?.let { summary(it, status) } ?: status)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
@@ -83,7 +80,7 @@ internal class WorkoutNotifications(private val context: Context) {
                 builder.setCustomContentView(custom.first).setCustomBigContentView(custom.second)
                 // Controls live inside expanded RemoteViews, not duplicated as native actions.
             } else {
-                // Bitmap/resource failures must not break the recording service.
+                // Resource/layout failures must not break the recording service.
                 val fallback = summary(snapshot, status) + "\n" +
                     "${tr(R.string.notice_speed)} ${speed(snapshot)} km/h · ${snapshot.estimatedKcal.toInt()} kcal\n" +
                     tr(R.string.notice_moving, shortDuration(snapshot.movingMs)) + " · " +
@@ -95,7 +92,25 @@ internal class WorkoutNotifications(private val context: Context) {
                     builder.addAction(0, tr(R.string.ui_finish_9c1ae4), finishIntent(snapshot.sessionId))
             }
         }
-        return builder.build()
+        // A standard public counterpart supports SystemUI implementations which use
+        // publicVersion on keyguard instead of rendering the custom RemoteViews.
+        // This cannot override a disabled lock-screen/channel setting.
+        val public = NotificationCompat.Builder(context, TrackingService.CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(snapshot?.sport?.label() ?: "Kinetra")
+            .setContentText(snapshot?.let { summary(it, status) } ?: status)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(snapshot?.let { summary(it, status) } ?: status))
+            .setContentIntent(open).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setOnlyAlertOnce(true).setShowWhen(false).setOngoing(!complete).setAutoCancel(complete)
+        if (snapshot != null) {
+            actionToken?.let { token -> toggleIntent(snapshot, token) }?.let { toggle ->
+                public.addAction(0, tr(if (snapshot.phase == Phase.RECORDING) R.string.ui_pause_b8d3bf else R.string.ui_resume_5d92d0), toggle)
+            }
+            if (snapshot.phase == Phase.MANUAL_PAUSED || snapshot.phase == Phase.AUTO_PAUSED)
+                public.addAction(0, tr(R.string.ui_finish_9c1ae4), finishIntent(snapshot.sessionId))
+        }
+        return builder.setPublicVersion(public.build()).build()
     }
 
     private fun status(s: ActivitySnapshot): String = when (s.phase) {
@@ -125,7 +140,6 @@ internal class WorkoutNotifications(private val context: Context) {
     }
 
     private fun common(views: RemoteViews, s: ActivitySnapshot, status: String, open: PendingIntent) {
-        views.setImageViewBitmap(R.id.notice_sport, sportIcon(s.sport))
         views.setTextViewText(R.id.notice_title, s.sport.label())
         views.setTextViewText(R.id.notice_state, status)
         val stateColor = when {
@@ -202,16 +216,6 @@ internal class WorkoutNotifications(private val context: Context) {
         Intent(context, MainActivity::class.java).putExtra("confirmFinish", session)
             .setData(Uri.parse("kinetra://finish/$session")).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-
-    private fun sportIcon(sport: Sport): Bitmap = icons.getOrPut(sport) {
-        val original = SportIconAssets.bitmap(context)
-        val panel = when (sport) { Sport.RUNNING -> 0; Sport.WALKING -> 1; Sport.CYCLING -> 2 }
-        val width = original.width / 3
-        Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also { bitmap ->
-            Canvas(bitmap).drawBitmap(original, Rect(panel * width, 0, (panel + 1) * width, original.height),
-                RectF(2f, 2f, 62f, 62f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        }
-    }
 
     companion object {
         const val EXTRA_SAVED_SESSION = "noticeSavedSession"

@@ -366,10 +366,10 @@ private fun CameraIconAction(icon: Int, description: String, size: androidx.comp
 private fun CameraShutter(videoMode: Boolean, recording: Boolean, elapsedMs: Long, enabled: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(92.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
-            val stroke = 5.dp.toPx()
+            val stroke = (if (!videoMode) 2.dp else 5.dp).toPx()
             val radius = 43.dp.toPx()
             when {
-                !videoMode -> drawCircle(CameraYellow, radius = radius, style = Stroke(stroke))
+                !videoMode -> drawCircle(Color(0xFF1263FA), radius = radius, style = Stroke(stroke))
                 !recording -> drawCircle(CameraRed, radius = radius, style = Stroke(stroke))
                 else -> {
                     drawCircle(Color(0xFF444444), radius = radius, style = Stroke(stroke))

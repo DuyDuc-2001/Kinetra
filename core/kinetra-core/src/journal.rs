@@ -322,6 +322,34 @@ impl ActivityCore {
         Ok(())
     }
 
+    /// Deletes a ready moment only from the owner's still-active workout.
+    pub fn delete_active_media(
+        &self,
+        session_id: String,
+        media_id: String,
+    ) -> Result<MediaItem, CoreError> {
+        let mut db = self.lock()?;
+        let tx = db.transaction()?;
+        if !self.state(&tx, &session_id)?.active() {
+            return Err(CoreError::InvalidTransition);
+        }
+        let item = self.media_item(&tx, &media_id)?;
+        if item.session_id != session_id {
+            return Err(CoreError::NotFound);
+        }
+        tx.execute(
+            "UPDATE journal_notes SET cover_id=NULL WHERE session_id=?1 AND cover_id=?2",
+            params![session_id, media_id],
+        )?;
+        tx.execute("DELETE FROM story_layouts WHERE media_id=?1", [&media_id])?;
+        tx.execute(
+            "DELETE FROM media WHERE id=?1 AND session_id=?2",
+            params![media_id, session_id],
+        )?;
+        tx.commit()?;
+        Ok(item)
+    }
+
     pub fn pending_media_ids(&self) -> Result<Vec<String>, CoreError> {
         let db = self.lock()?;
         let mut stmt = db.prepare("SELECT m.id FROM media m JOIN activities a ON m.session_id=a.id WHERE a.user_id=?1 AND m.ready=0")?;

@@ -36,3 +36,8 @@ Bạn có thể tiếp tục dùng nhật ký khách, quản lý quyền vị tr
 [ĐIỀN cách gửi yêu cầu truy cập/xuất/xóa dữ liệu ngoài app, đầu mối hỗ trợ, thời gian phản hồi, điều khoản độ tuổi và mô tả xử lý xuyên biên giới phù hợp với đơn vị vận hành/thị trường.]
 
 Bản nháp cần đối chiếu với app/backend đã triển khai, điều khoản SDK và yêu cầu của thị trường/cửa hàng trước khi công bố. Không dùng file này như URL chính sách đã hoàn thiện trên Play Console.
+
+
+### Chỉ số cơ thể (source 30/12/2026)
+
+Bạn có thể cung cấp toàn bộ cân nặng, chiều cao, năm sinh và giới tính sinh học (gồm lựa chọn không cung cấp giới tính), hoặc bỏ qua toàn bộ. Dữ liệu lưu trong SQLite thuộc hồ sơ trên thiết bị; source hiện chưa sync chỉ số này lên server. Cân nặng dùng để ước tính calo; các mục khác hiện chưa tham gia công thức. Có thể sửa/xóa bộ chỉ số trong Cá nhân; việc xóa không thay đổi hệ số cân nặng đã chốt trong buổi đang tập/lịch sử. Xóa vùng nhật ký/tài khoản hoặc gỡ app sẽ xóa dữ liệu cục bộ tương ứng theo phạm vi được mô tả ở trên. Bản nháp chính sách phải được duyệt lại trước release.

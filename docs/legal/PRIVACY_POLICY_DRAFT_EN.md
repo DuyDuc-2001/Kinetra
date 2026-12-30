@@ -15,3 +15,8 @@ Diaries remain until deleted or the app is uninstalled. Uninstalling does not ca
 Trial identity hashes, deleted-UID hash fences and unowned purchase-hash tombstones after deletion are retained for up to 90 days, then purged by a scheduled job. Tombstones contain no raw purchase token or Firebase UID. The operator must approve retention and any further requirements for the actual markets. Current deletion removes purchase associations, including Lifetime restoration; approve this product behavior before selling.
 
 You can use a guest diary, control Android permissions, manage Google Play subscriptions and request account deletion in-app. [COMPLETE external access/export/deletion request process, support response times, age rules and international processing details.] Review this draft against the deployed service, SDK terms and applicable store/market requirements before publication.
+
+
+### Body measurements (source 30 December 2026)
+
+You may provide a complete set of weight, height, birth year and biological sex (including a prefer-not-to-say choice), or skip the entire form. Measurements are stored in the profile SQLite database on this device; this source does not sync them to a server. Weight is used for calorie estimates; other measurements are not yet used in the formula. You can edit/delete the profile measurements; deletion does not change the weight coefficient already recorded for current/past workouts. Deleting the diary/account namespace or uninstalling removes the corresponding local data as described above. This draft requires review before release.

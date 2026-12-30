@@ -31,7 +31,8 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
     private var noticeOpenWorkout by mutableStateOf<String?>(null)
     private var grantedStart: (() -> Unit)? = null
     private var entryAccepted by mutableStateOf(false)
-    private var initialRequestInFlight = false
+    private var initialRequestInFlight by mutableStateOf(false)
+    private var permissionsStepComplete by mutableStateOf(false)
     private var locationPromptHandled = false
     private var locationPromptVisible by mutableStateOf(false)
     private var locationRefresh by mutableIntStateOf(0)
@@ -40,6 +41,7 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
     }
     private val initialPermissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         initialRequestInFlight = false
+        permissionsStepComplete = true
         completePendingStart()
         locationRefresh++
         maybePromptLocation()
@@ -51,6 +53,8 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initialRequestInFlight = savedInstanceState?.getBoolean("initialRequestInFlight") ?: false
+        permissionsStepComplete = getSharedPreferences("installation", MODE_PRIVATE).getBoolean(INITIAL_PERMISSIONS_REQUESTED, false) && !initialRequestInFlight
         locationPromptHandled = savedInstanceState?.getBoolean("locationPromptHandled") ?: false
         locationPromptVisible = savedInstanceState?.getBoolean("locationPromptVisible") ?: false
         entryAccepted = getSharedPreferences("installation", MODE_PRIVATE).getBoolean("localEntryAccepted", false)
@@ -103,6 +107,7 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
             showLocationPrompt = locationPromptVisible, dismissLocationPrompt = { locationPromptVisible = false },
             openLocationSettings = ::openLocationSettings, requestPreviewPermission = ::requestPreviewPermission,
             locationRefresh = locationRefresh,
+            bodyOnboardingAllowed = permissionsStepComplete && !account.busy,
             savedSessionRequest = noticeSavedSession, clearSavedSessionRequest = {
                 noticeSavedSession = null; intent.removeExtra(WorkoutNotifications.EXTRA_SAVED_SESSION)
             },
@@ -130,6 +135,7 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
         maybePromptLocation()
     }
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("initialRequestInFlight", initialRequestInFlight)
         outState.putBoolean("locationPromptHandled", locationPromptHandled)
         outState.putBoolean("locationPromptVisible", locationPromptVisible)
         super.onSaveInstanceState(outState)
@@ -182,7 +188,10 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
 
     private fun requestInitialPermissionsOnce() {
         val preferences = getSharedPreferences("installation", MODE_PRIVATE)
-        if (preferences.getBoolean(INITIAL_PERMISSIONS_REQUESTED, false)) return
+        if (preferences.getBoolean(INITIAL_PERMISSIONS_REQUESTED, false)) {
+            if (!initialRequestInFlight) permissionsStepComplete = true
+            return
+        }
         val missing = missingInitialPermissions(this)
         // Mark before launch so rotations/resume or a denied dialog do not loop.
         preferences.edit().putBoolean(INITIAL_PERMISSIONS_REQUESTED, true).apply()
@@ -193,8 +202,9 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
             } catch (_: RuntimeException) {
                 initialRequestInFlight = false
                 preferences.edit().remove(INITIAL_PERMISSIONS_REQUESTED).apply()
+                permissionsStepComplete = true
             }
-        }
+        } else permissionsStepComplete = true
     }
 
     private fun completePendingStart() {

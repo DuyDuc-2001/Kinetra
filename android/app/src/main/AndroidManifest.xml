@@ -20,7 +20,7 @@
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
-    <application android:name=".KinetraApp" android:label="Kinetra" android:icon="@drawable/ic_launcher"
+    <application android:name=".KinetraApp" android:label="Kinetra" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Kinetra" android:localeConfig="@xml/locales_config" android:allowBackup="false" android:supportsRtl="true"
         android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules">
         <meta-data android:name="com.facebook.sdk.AutoInitEnabled" android:value="false" />

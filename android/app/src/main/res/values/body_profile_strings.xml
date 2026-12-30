@@ -1,0 +1,18 @@
+<resources>
+    <string name="body_title">Body measurements</string>
+    <string name="body_intro">Complete all four fields, or skip everything. Your measurements are stored in this profile on this device.</string>
+    <string name="body_weight">Weight (kg)</string>
+    <string name="body_height">Height (cm)</string>
+    <string name="body_year">Year of birth</string>
+    <string name="body_age_range">Adults aged 18–100 by birth year</string>
+    <string name="body_sex">Biological sex</string>
+    <string name="body_male">Male</string>
+    <string name="body_female">Female</string>
+    <string name="body_undisclosed">Prefer not to say</string>
+    <string name="body_invalid">*Invalid</string>
+    <string name="body_skip">Skip</string>
+    <string name="body_energy_hint">Weight is used to estimate active calories; skipping uses a 57 kg reference. Height, year of birth and sex are not yet used in the calorie formula. Changes apply from the next workout.</string>
+    <string name="body_clear">Delete measurements</string>
+    <string name="body_clear_confirm">Delete these measurements and use the 57 kg reference for future workouts? Past and current workouts keep their results.</string>
+    <string name="body_save_error">Could not save. Check your measurements and try again.</string>
+</resources>

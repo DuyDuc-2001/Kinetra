@@ -137,10 +137,12 @@ fun Sport.icon() = when(this) { Sport.RUNNING -> R.drawable.ic_sport_running; Sp
                     Box(Modifier.weight(1f).height(68.dp)) {
                         Box(Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).size(62.dp)
                             .shadow(7.dp, CircleShape).background(card, CircleShape).padding(4.dp)
-                            .clip(CircleShape).background(if (recordEnabled) ActionBlue else ActionBlue.copy(alpha = .45f))
+                            .clip(CircleShape).background(card)
                             .selectable(selected, enabled = recordEnabled, role = Role.Tab, onClick = onRecord),
                             contentAlignment = Alignment.Center) {
-                            Glyph(icon, recordLabel, Modifier.size(25.dp), Color.White)
+                            Icon(painterResource(R.drawable.workout_navigation_glyph), recordLabel,
+                                Modifier.size(39.dp), tint = (if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface).copy(alpha = if (recordEnabled) 1f else .45f))
                         }
                     }
                 } else {

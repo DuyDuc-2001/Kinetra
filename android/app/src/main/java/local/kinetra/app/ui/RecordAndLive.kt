@@ -96,6 +96,7 @@ import uniffi.kinetra_core.*
     onQuickStatus: () -> Unit, onLayers: () -> Unit, onClearError: () -> Unit, onCamera: () -> Unit = {},
     liveFix: SetupGpsFix? = null, locationWarning: String? = null,
     notificationWarning: String? = null, onNotificationSettings: () -> Unit = {},
+    liveMedia: @Composable () -> Unit = {},
 ) {
     val recording = s.phase == Phase.RECORDING
     val paused = s.phase == Phase.MANUAL_PAUSED || s.phase == Phase.AUTO_PAUSED
@@ -186,6 +187,7 @@ import uniffi.kinetra_core.*
                         }
                     }
                 }
+                if (!locked) liveMedia()
                 if (locked) Text(tr(R.string.ui_in_app_controls_locked_f582fa), Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

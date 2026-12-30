@@ -75,31 +75,18 @@ import java.time.YearMonth
     avatarRevision: Long, onEditProfile: () -> Unit, onOfflineMaps: () -> Unit,
     audioEnabled: Boolean, onAudio: () -> Unit, onHistory: () -> Unit,
     onFeature: (String) -> Unit, onLicenses: () -> Unit, displayName: String = tr(R.string.ui_you_40ffd8),
-    onAccount: () -> Unit = {}, onNotifications: () -> Unit = {}) {
+    onAccount: () -> Unit = {}, onNotifications: () -> Unit = {}, onBodyProfile: () -> Unit = {}) {
     val context = LocalContext.current
-    var languagePicker by rememberSaveable { mutableStateOf(false) }
-    // UI exposes only the effective language. No saved override still follows the system.
+    // Follow the effective system language until the user toggles it explicitly.
     val language = AppLanguage.locale(context).language
-    val languageChoices = listOf("vi" to tr(R.string.language_vietnamese), "en" to tr(R.string.language_english))
-    if (languagePicker) AlertDialog(onDismissRequest = { languagePicker = false },
-        title = { Text(tr(R.string.language_title)) },
-        text = { Column {
-            languageChoices.forEach { (code, label) ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(language == code, role = Role.RadioButton,
-                    onClick = { languagePicker = false; AppLanguage.set(context as android.app.Activity, code) }),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = language == code, onClick = null)
-                    Text(label, Modifier.padding(start = 10.dp))
-                }
-            }
-        } },
-        confirmButton = { TextButton(onClick = { languagePicker = false }) { Text(tr(R.string.ui_close_d2b73a)) } })
     PageHeader(tr(R.string.ui_profile_b8a795)) {
-        val languageLabel = "${tr(R.string.language_title)}: ${languageChoices.first { it.first == language }.second}"
-        IconButton(onClick = { languagePicker = true }, modifier = Modifier.size(48.dp)
-            .semantics { contentDescription = languageLabel }) {
+        val nextLanguage = if (language == "vi") "en" else "vi"
+        val languageLabel = "${tr(R.string.language_title)}: ${if (nextLanguage == "vi") "Tiếng Việt" else "English"}"
+        IconButton(onClick = { AppLanguage.set(context as android.app.Activity, nextLanguage) },
+            modifier = Modifier.size(48.dp).semantics { contentDescription = languageLabel }) {
             Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surface, CircleShape), contentAlignment = Alignment.Center) {
-                Text(if (language == "vi") "VI" else "EN", style = MaterialTheme.typography.labelLarge,
+                Text(if (language == "vi") "VI" else "EN",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Light),
                     color = MaterialTheme.colorScheme.onSurface)
             }
         }
@@ -120,6 +107,7 @@ import java.time.YearMonth
     Spacer(Modifier.height(14.dp))
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {
         SettingsRow(R.drawable.ic_user_round, tr(R.string.account_title), onAccount)
+        SettingsRow(R.drawable.ic_ruler, tr(R.string.body_title), onBodyProfile)
         SettingsRow(R.drawable.ic_crown, tr(R.string.ui_membership_74d02d), { onFeature(tr(R.string.ui_membership_74d02d)) })
         SettingsRow(R.drawable.ic_map, tr(R.string.ui_offline_maps_13bd4b), onOfflineMaps)
         AudioCoachSettingsRow(audioEnabled, onAudio)
@@ -130,11 +118,8 @@ import java.time.YearMonth
         SettingsRow(R.drawable.ic_file_text, tr(R.string.ui_ui_licences_1ffef2), onLicenses, divider = false)
     } }
     Row(Modifier.fillMaxWidth().padding(top = 21.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        Row(Modifier.background(Color.White, RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Image(painterResource(R.drawable.kinetra_mark), tr(R.string.ui_kinetra_symbol_b21a74), Modifier.size(24.dp))
-            Image(painterResource(R.drawable.kinetra_wordmark), "Kinetra", Modifier.width(86.dp).height(20.dp))
-        }
+        Image(painterResource(R.drawable.official_logo), "Kinetra",
+            Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)))
     }
     Text(tr(R.string.ui_0_1_development_build_78d21b), Modifier.fillMaxWidth().padding(top = 8.dp), style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

@@ -124,7 +124,7 @@ import java.time.format.DateTimeFormatter
 }
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable internal fun SessionMediaViewer(repository: ActivityRepository, item: MediaItem, onClose: () -> Unit, onCover: (() -> Unit)?, siblings: List<MediaItem> = listOf(item), onNavigate: (MediaItem) -> Unit = {}, timezoneId: String = ZoneId.systemDefault().id) {
+@Composable internal fun SessionMediaViewer(repository: ActivityRepository, item: MediaItem, onClose: () -> Unit, onCover: (() -> Unit)?, siblings: List<MediaItem> = listOf(item), onNavigate: (MediaItem) -> Unit = {}, timezoneId: String = ZoneId.systemDefault().id, onDelete: (() -> Unit)? = null, shareEnabled: Boolean = true) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var error by remember(item.id) { mutableStateOf<String?>(null) }
@@ -159,6 +159,7 @@ import java.time.format.DateTimeFormatter
                         Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     TextButton(onClose) { Text(tr(R.string.ui_close_d2b73a)) }
                 }
+                onDelete?.let { action -> TextButton(onClick = action) { Text(tr(R.string.live_media_delete), color = MaterialTheme.colorScheme.error) } }
                 onCover?.let { action -> TextButton(onClick = action) { Text(tr(R.string.ui_set_cover_photo_a74176)) } }
             },
             media = {
@@ -176,7 +177,7 @@ import java.time.format.DateTimeFormatter
             actions = {
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     RoundAction(R.drawable.ic_arrow_left, tr(R.string.ui_previous_moment_ab8dc1), { if (siblings.isNotEmpty()) onNavigate(siblings[(index + siblings.size - 1) % siblings.size]) }, enabled = siblings.size > 1)
-                    PrimaryAction(tr(R.string.ui_add_results_fef45d), R.drawable.ic_plus, {
+                    if (shareEnabled) PrimaryAction(tr(R.string.ui_add_results_fef45d), R.drawable.ic_plus, {
                         context.startActivity(android.content.Intent(context,local.kinetra.app.sharing.ShareStudioActivity::class.java)
                             .putExtra("mode","story").putExtra("media",item.id).putStringArrayListExtra("siblings",ArrayList(siblings.map { it.id })))
                     }, Modifier.weight(1f))
@@ -202,5 +203,47 @@ import java.time.format.DateTimeFormatter
                 }
             }
         }
+    }
+}
+
+/** Ready moments are viewable during recording and manual pause; no tracking commands are sent. */
+@Composable internal fun ActiveWorkoutMedia(repository: ActivityRepository, activity: ActivitySnapshot,
+    revision: Long, allowed: Boolean) {
+    var media by remember(activity.sessionId) { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var selected by remember(activity.sessionId) { mutableStateOf<MediaItem?>(null) }
+    var deleting by remember(activity.sessionId) { mutableStateOf<MediaItem?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember(activity.sessionId) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(activity.sessionId, revision, allowed) {
+        if (!allowed) { media = emptyList(); selected = null; deleting = null }
+        else runCatching { repository.sessionMedia(activity.sessionId) }
+            .onSuccess { items -> media = items; selected = selected?.let { old -> items.find { it.id == old.id } } }
+            .onFailure { media = emptyList(); selected = null; error = tr(R.string.live_media_error) }
+    }
+    if (media.isNotEmpty()) {
+        Text(tr(R.string.live_media_title, media.size), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelLarge)
+        MiniGallery(repository, media, allowed, revision, onMedia = { selected = it })
+    }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    selected?.takeIf { allowed }?.let { item ->
+        SessionMediaViewer(repository, item, onClose = { selected = null }, onCover = null,
+            siblings = media, onNavigate = { selected = it }, timezoneId = activity.timezoneId,
+            onDelete = { selected = null; deleting = item }, shareEnabled = false)
+    }
+    deleting?.takeIf { allowed }?.let { item ->
+        AlertDialog(onDismissRequest = { if (!busy) deleting = null },
+            title = { Text(tr(R.string.live_media_delete)) }, text = { Text(tr(R.string.live_media_confirm)) },
+            confirmButton = { TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        repository.deleteActiveMedia(activity.sessionId, item.id)
+                        media = media.filterNot { it.id == item.id }; deleting = null; error = null
+                    } catch (_: Exception) { error = tr(R.string.live_media_error); deleting = null }
+                    finally { busy = false }
+                }
+            }) { Text(tr(R.string.live_media_delete)) } },
+            dismissButton = { TextButton(enabled = !busy, onClick = { deleting = null }) { Text(tr(R.string.ui_cancel_34ca76)) } })
     }
 }

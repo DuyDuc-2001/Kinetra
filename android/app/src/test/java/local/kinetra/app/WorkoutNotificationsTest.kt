@@ -64,6 +64,10 @@ class WorkoutNotificationsTest {
         val s = snapshot(active = null)
         val notice = renderer.build(s, s.sessionId, "notice-token")
         assertEquals(Notification.VISIBILITY_PUBLIC, notice.visibility)
+        val public = checkNotNull(notice.publicVersion)
+        assertEquals(Notification.VISIBILITY_PUBLIC, public.visibility)
+        assertNull(public.contentView) // Standard template, independent of custom RemoteViews.
+        assertEquals(s.sport.label(), public.extras.getString(Notification.EXTRA_TITLE))
         val view = expanded(s)
         assertEquals(View.GONE, view.findViewById<View>(R.id.notice_clock).visibility)
         assertEquals("—", view.findViewById<TextView>(R.id.notice_clock_unknown).text.toString())

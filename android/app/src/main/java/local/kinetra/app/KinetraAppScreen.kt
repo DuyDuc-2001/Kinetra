@@ -35,6 +35,7 @@ internal fun KinetraAppScreen(
     openLocationSettings: () -> Unit = {}, requestPreviewPermission: () -> Unit = {}, locationRefresh: Int = 0,
     savedSessionRequest: String? = null, clearSavedSessionRequest: () -> Unit = {},
     openWorkoutRequest: String? = null, clearOpenWorkoutRequest: () -> Unit = {},
+    bodyOnboardingAllowed: Boolean = false,
 ) {
     val state by repository.state.collectAsState()
     val actions = rememberCoroutineScope()
@@ -77,6 +78,9 @@ internal fun KinetraAppScreen(
     var avatarRevision by remember { mutableLongStateOf(ProfileAvatarStore.revision(context)) }
     var profileName by remember { mutableStateOf(settings.getString(ProfileSettings.NAME, "").orEmpty()) }
     var profileEditorVisible by rememberSaveable { mutableStateOf(false) }
+    var bodyEditorVisible by rememberSaveable { mutableStateOf(false) }
+    val bodyOnboarding = bodyOnboardingAllowed && !showLocationPrompt && state.ready &&
+        state.current == null && state.bodyProfile?.handled == false
     DisposableEffect(settings) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == ProfileSettings.NAME || key == ProfileSettings.REVISION) {
@@ -264,6 +268,8 @@ internal fun KinetraAppScreen(
                 }, onFinish = { finishId = current.sessionId },
                 onQuickStatus = { info = tr(R.string.ui_tracking_with_the_screen_locked_49a60d) to tr(R.string.ui_recording_continues_with_the_screen_off_use_the_d5d2ec) },
                 onLayers = { info = tr(R.string.ui_map_15c65c) to tr(R.string.ui_street_maps_use_openfreemap_and_openstreetmap_da_f924d4) },
+                liveMedia = { ActiveWorkoutMedia(repository, current, state.mediaRevision,
+                    state.journalAccess?.canViewJournal == true) },
                 onClearError = repository::clearError,
                 onCamera = { actions.launch {
                     if (runCatching { repository.canCapture(current.sessionId) }.getOrDefault(false)) {
@@ -303,6 +309,7 @@ internal fun KinetraAppScreen(
                     tab == 4 -> ProfileScreen(dark,
                         onThemeToggle = { changeTheme(if (dark) "light" else "dark") },
                         avatarRevision = avatarRevision, onEditProfile = { profileEditorVisible = true },
+                        onBodyProfile = { bodyEditorVisible = true },
                         onOfflineMaps = { offlineMapsVisible = true },
                         audioEnabled = audioEnabled, onAudio = { audioSettingsVisible = true },
                         onHistory = { showHistory() }, onFeature = { title ->
@@ -332,6 +339,9 @@ internal fun KinetraAppScreen(
             confirmButton = { TextButton(onClick = openLocationSettings) { Text(tr(R.string.location_enable_action)) } },
             dismissButton = { TextButton(onClick = dismissLocationPrompt) { Text(tr(R.string.ui_later_fe71ea)) } })
         if (membershipVisible) MembershipDialog(repository) { membershipVisible = false }
+        if ((bodyOnboarding || bodyEditorVisible) && !showLocationPrompt) BodyProfileEditor(repository,
+            initial = state.bodyProfile?.profile, onboarding = bodyOnboarding,
+            onClose = { bodyEditorVisible = false })
         if (profileEditorVisible) ProfileEditor(profileName, avatarRevision,
             onClose = { profileEditorVisible = false }, onSaved = { profileEditorVisible = false })
         if (goalEditor) {

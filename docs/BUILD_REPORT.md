@@ -1,6 +1,24 @@
 # Build tích lũy theo yêu cầu — 30/12/2026
 
-> **APK mới nhất: 30/12/2026 15:07 (UTC+7)** — build thành công trong 56 giây, 38 tasks (12 executed/26 up-to-date). Đã bao gồm UI Audio mới, header VI/EN/chuông, bỏ Thiết lập, notification PUBLIC và native compact/expanded/Chronometer/actions/saved routing.
+> Source sửa sau APK15:54: icon nút giữa navigation đã tách nền thành glyph alpha, nền theo surface thanh điều hướng; chưa compile/build.
+
+**APK mới nhất: 30/12/2026 15:54:59 (UTC+7)** — `:app:assembleDebug :app:testDebugUnitTest` **BUILD SUCCESSFUL**, vòng cuối 10 giây (46 tasks:8 executed/38 up-to-date). Baseline `25826b6` + các sửa tích lũy chưa commit. Rust host/ARM64/x86_64, UniFFI và Android đã biên dịch trong các vòng kiểm thử của lượt này.
+
+- File chuẩn: `android/app/build/outputs/apk/debug/app-debug.apk`, **65.585.915 byte** (~62,55 MiB).
+- SHA-256: `316f12f5b03360d89926af897f1ed8531e0e87ad99e79649ee2d99f36ba67cd4`.
+- `apksigner verify` v2 pass; `zipalign -c -P 16 4` pass. Rust ABIs: arm64-v8a/x86_64. AppId `local.kinetra.dev`, version0.1.0/code1, debug signing giữ nguyên.
+- Bao gồm toàn bộ source sau APK15:11: logo ở mọi runtime/launcher/status bar và icon giữa navigation; VI/EN toggle trực tiếp; viền shutter photo xanh2dp; live gallery/xem video/xóa media; publicVersion lockscreen và bỏ icon bộ môn notification; body profile onboarding/settings/validation và calo model1 theo cân nặng chốt lúc Start.
+- **65 Rust workspace tests pass**; **14 Android/JVM tests pass**: BodyProfileFormTest3 +WorkoutNoticePolicyTest8 +WorkoutNotificationsTest3. Compose test kiểm tra inline error, đủ4mục mới Save, skip draft sai và parser; dialog thao tác qua accessibility semantics (touch/window routing vẫn cần test thiết bị). Lượt đầu phát hiện test click dialog Robolectric chưa thực thi đúng; đã sửa cách đồng bộ/thao tác test và rerun pass, không bỏ qua test lỗi. PublicVersion/RemoteViews tests chạy lại với layout không icon môn mới.
+- Schema6 additive; bản cũ schema5 không mở ngược database đã nâng cấp. Buổi cũ giữ calorie model0; buổi mới model1, snapshot cân nặng/model version. Xem [BODY_PROFILE_REVIEW.md](BODY_PROFILE_REVIEW.md).
+- Log build/test cuối: `.tools/apk-current-build.log`; Rust `.tools/body-core-tests.log`. Không chạy toàn bộ Gradle/Compose suite, lint hoặc cài điện thoại. Chưa nghiệm thu first-entry quyền/IME/rotate/namespace thật, GPS nền/live media hoặc OEM lockscreen; không khẳng định đã giải quyết cài đặt ẩn màn hình khóa trên máy user. T13 CODE_READY/T14 IN_PROGRESS/release NOT_READY. Không commit/push.
+
+## APK logo15:11 (lịch sử)
+
+> Build thành công 11 giây; APK62.051.232byte, SHA256 `e3a3183244a84c9bd5dc0345ad3bb8266acfc0004d5c9575461b33cf24af3ba0`. Đã được thay bằng bản15:54 ở đường dẫn chuẩn.
+
+## Bản build notification trước (lịch sử)
+
+> **APK: 30/12/2026 15:07 (UTC+7)** — build thành công trong 56 giây, 38 tasks (12 executed/26 up-to-date). Đã bao gồm UI Audio mới, header VI/EN/chuông, bỏ Thiết lập, notification PUBLIC và native compact/expanded/Chronometer/actions/saved routing.
 >
 > File: `android/app/build/outputs/apk/debug/app-debug.apk`; **61.498.387 byte**; SHA-256 `9f3f2501f45339f6a169973f0457bacbc3f2b32b1a9f51d920c913993443d70e`. Chữ ký APK v2 và zipalign 16 KiB pass. **11 Android JVM tests pass** (8 policy + 3 Robolectric/RemoteViews, SDK 35); log `.tools/notification-tests.log`. Chưa cài/thử trên điện thoại, chưa nghiệm thu lock screen/OEM; T13/T14 chưa DONE. Không commit/push.
 

@@ -21,4 +21,5 @@
     <string name="notice_access_channel">The workout notification channel is disabled. You can enable it in Settings; your workout continues.</string>
     <string name="notice_access_lock">Android is restricting notification content on the lock screen. Check the workout notification display settings.</string>
     <string name="notice_settings">Notification settings</string>
+    <string name="notice_access_silent">The workout channel is silent or minimized. Your phone may hide it on the lock screen. In notification settings, allow lock-screen notifications and check whether silent notifications are hidden.</string>
 </resources>

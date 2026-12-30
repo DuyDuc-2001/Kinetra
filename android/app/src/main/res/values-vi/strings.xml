@@ -536,4 +536,8 @@
     <string name="audio_disable">Tắt</string>
     <string name="notification_center_title">Thông báo</string>
     <string name="notification_center_empty">Chưa có thông báo. Các cập nhật ứng dụng và giải chạy sẽ được bổ sung tại đây.</string>
+    <string name="live_media_title">Khoảnh khắc · %1$d</string>
+    <string name="live_media_delete">Xóa ảnh/video</string>
+    <string name="live_media_confirm">Xóa khoảnh khắc này khỏi buổi tập và thiết bị?</string>
+    <string name="live_media_error">Không thể mở hoặc cập nhật ảnh/video. Hãy thử lại.</string>
 </resources>

@@ -14,7 +14,7 @@
 
 **Cập nhật sau triển khai:** M3/M5 đã build debug thành công; không chạy test/lint hoặc thử trên máy. Luồng popup quyền được sửa sau build và chưa biên dịch lại. Các ghi chú kiểm tra tĩnh/chưa build bên dưới ghi tại thời điểm trước lần build chung. Xem [BUILD_REPORT.md](BUILD_REPORT.md).
 
-Cập nhật tiếp: nguồn Story/chia sẻ/widget/recap ở [SHARING_WIDGET_RECAP.md](SHARING_WIDGET_RECAP.md), core hiện dùng schema v5. Các ghi chú schema v4 bên dưới mô tả phần được thêm trong M3.
+Cập nhật tiếp: nguồn Story/chia sẻ/widget/recap ở [SHARING_WIDGET_RECAP.md](SHARING_WIDGET_RECAP.md), core hiện dùng schema v6 (chỉ số cơ thể); phần sharing trước đó thêm schema v5. Các ghi chú schema v4 bên dưới mô tả phần được thêm trong M3.
 
 Yêu cầu: mục 3.2 và mốc M3 trong Kinetra_Plan.md. Quy tắc mới của người dùng thay AutoPause trong plan: **chỉ người dùng dừng tracking**. Các thay đổi được giữ trong workspace; chưa commit/push đợt này. Không build APK theo AGENTS.md cho đến khi có yêu cầu.
 
@@ -77,3 +77,13 @@ Core kiểm tra ownership và quyền khi lấy journal history/media/note, thum
 7. Đo camera preview latency, PSS, pin và hiệu năng lịch nhiều tháng/album lớn. Chưa chốt đạt các ngân sách hiệu năng của plan.
 
 Nguồn API: https://developer.android.com/media/camera/camerax/take-photo ; https://developer.android.com/media/camera/camerax/video-capture ; https://developer.android.com/jetpack/androidx/releases/camera .
+
+
+### Review 30/12 — xem và xóa trong buổi tập
+
+LiveScreen có gallery khoảnh khắc đã xác nhận, refresh theo mediaRevision. Dùng cùng SessionMediaViewer hỗ trợ ảnh/video và next/previous, không cần lưu/kết thúc workout. Không mở ShareStudio cho buổi chưa lưu; không thay đổi tracking phase khi xem. Controls locked thì gallery ẩn. Xóa mở xác nhận sau khi đóng viewer/player; Rust delete_active_media chỉ cho ready media đúng owner/session còn active, transaction xóa metadata/story layout và bỏ cover; Android xóa original/thumbnail, báo lỗi nếu file cleanup thất bại. Nếu app bị kill giữa DB commit và file cleanup, file mồ côi có thể còn trên máy; chưa có durable cleanup queue cho ca này.
+
+Nút chụp photo viền xanh #1263FA, stroke2dp (video giữ đỏ). 15 Rust journal +23 session tests pass; Kotlin PSI81/0, XML/resources/diff pass. Chưa compile Android/sinh bindings mới/build APK hoặc test thiết bị. Cần kiểm tra foreground GPS/timer/audio, video lifecycle, capture return, delete/error và quyền trial thực tế.
+
+
+Build15:54: live gallery/delete API và shutter xanh đã compile/đóng gói trong APK; Rust journal/session hồi quy nằm trong65tests workspace pass. Chưa thực hiện capture/playback/delete trên điện thoại, không coi APK pass là nghiệm thu toàn bộ M3.

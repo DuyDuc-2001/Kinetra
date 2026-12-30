@@ -1,0 +1,18 @@
+<resources>
+    <string name="body_title">Chỉ số cơ thể</string>
+    <string name="body_intro">Điền đầy đủ cả 4 mục hoặc bỏ qua toàn bộ. Thông tin được lưu trong hồ sơ này trên thiết bị.</string>
+    <string name="body_weight">Cân nặng (kg)</string>
+    <string name="body_height">Chiều cao (cm)</string>
+    <string name="body_year">Năm sinh</string>
+    <string name="body_age_range">Từ 18–100 tuổi, tính theo năm sinh</string>
+    <string name="body_sex">Giới tính sinh học</string>
+    <string name="body_male">Nam</string>
+    <string name="body_female">Nữ</string>
+    <string name="body_undisclosed">Không cung cấp</string>
+    <string name="body_invalid">*Không hợp lệ</string>
+    <string name="body_skip">Bỏ qua</string>
+    <string name="body_energy_hint">Cân nặng dùng để ước tính calo vận động; bỏ qua sẽ dùng mức tham chiếu 57 kg. Chiều cao, năm sinh và giới tính chưa dùng trong công thức calo. Thay đổi áp dụng từ buổi tập tiếp theo.</string>
+    <string name="body_clear">Xóa chỉ số cơ thể</string>
+    <string name="body_clear_confirm">Xóa toàn bộ chỉ số và dùng mức tham chiếu 57 kg cho các buổi tập sau? Kết quả buổi đang tập và lịch sử được giữ nguyên.</string>
+    <string name="body_save_error">Không thể lưu. Hãy kiểm tra thông tin và thử lại.</string>
+</resources>
