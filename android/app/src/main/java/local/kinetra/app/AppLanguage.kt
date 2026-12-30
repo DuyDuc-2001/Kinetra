@@ -25,6 +25,7 @@ internal object AppLanguage {
         invalidate()
         publishedIdentity = identity(context)
         uiRevision.intValue++
+        DebugTrace.record(context, "locale_initialized", "language" to locale(context).language)
     }
     fun invalidate() { cached = null; cachedLocale = null }
 
@@ -71,6 +72,8 @@ internal object AppLanguage {
     fun configurationChanged(context: Context) {
         invalidate()
         val next = identity(context)
+        DebugTrace.record(context, "locale_configuration", "language" to locale(context).language,
+            "changed" to (next != publishedIdentity))
         if (next == publishedIdentity) return
         publishedIdentity = next
         uiRevision.intValue++
@@ -89,18 +92,26 @@ internal object AppLanguage {
 
     fun set(activity: Activity, language: String) {
         require(language in setOf("system", "vi", "en"))
-        if (selection(activity) == language) return
+        val previous = selection(activity)
+        DebugTrace.record(activity, "locale_requested", "from" to previous, "to" to language)
+        if (previous == language) return
         invalidate()
-        if (Build.VERSION.SDK_INT >= 33) {
-            activity.getSystemService(LocaleManager::class.java).applicationLocales =
-                if (language == "system") LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(language)
-        } else {
-            activity.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("language", language).apply()
-            val updated = Configuration(activity.resources.configuration).apply { setLocales(LocaleList(locale(activity))) }
-            activity.onConfigurationChanged(updated)
-            if (activity !is LocalizedActivity) applyLegacyConfiguration(activity, updated)
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                activity.getSystemService(LocaleManager::class.java).applicationLocales =
+                    if (language == "system") LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(language)
+            } else {
+                activity.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("language", language).apply()
+                val updated = Configuration(activity.resources.configuration).apply { setLocales(LocaleList(locale(activity))) }
+                activity.onConfigurationChanged(updated)
+                if (activity !is LocalizedActivity) applyLegacyConfiguration(activity, updated)
+            }
+        } catch (error: RuntimeException) {
+            DebugTrace.record(activity, "locale_set_failed", "kind" to error.javaClass.simpleName)
+            throw error
         }
         configurationChanged(activity)
+        DebugTrace.record(activity, "locale_set_returned", "language" to locale(activity).language)
     }
 
     private fun resources(): Resources {

@@ -1,14 +1,14 @@
 # Kinetra — kế hoạch thực thi và nghiệm thu
 
-**Phiên bản 2 · cập nhật 30/12/2026 · baseline code `d1bce68` · README đã ở main qua `5d67d3d`**
+**Phiên bản 3 · cập nhật 30/12/2026 · baseline source `b51a3fd`**
 
-Đây là backlog và quy trình làm việc chính cho các lượt tiếp theo. Mục tiêu: hoàn thiện Android hiện có, chuẩn bị đúng nền tảng Rust dùng chung và đồng bộ với iOS/wearable, rồi nghiệm thu trước phát hành. Không coi việc dùng cùng Rust là đã có đồng bộ dữ liệu.
+Đây là backlog và quy trình làm việc chính cho các lượt tiếp theo. Thứ tự phát hành do user chốt ngày 30/12/2026: **(1) Android phone trên Google Play, (2) wearable, (3) iPhone và Apple Watch**. Mỗi giai đoạn có cổng nghiệm thu riêng; việc dùng chung Rust không tự tạo đồng bộ dữ liệu.
 
 ## 0. Bảng công việc và điều kiện release
 
-**Trạng thái hiện tại: NOT_READY — chưa đủ điều kiện release.**
+**Trạng thái hiện tại: G1 NOT_READY; G2/G3 chưa bắt đầu — chưa đủ điều kiện phát hành Google Play.**
 
-Theo yêu cầu user ngày 30/12/2026, file này là checklist nghiệm thu cuối cùng: hoàn tất các mục bắt buộc trong file thì mới chuyển sang phát hành. Đây là một backlog duy nhất; không tạo thêm danh sách độc lập có trạng thái khác.
+Đây là backlog duy nhất. Checklist T01–T22 theo dõi toàn bộ lộ trình; cổng G1/G2/G3 ở mục 0.3 xác định điều kiện phát hành của từng phiên bản. Task của giai đoạn sau vẫn mở, nhưng không chặn phiên bản Android phone khi G1 đã đạt. Một task chỉ được tick DONE khi đủ tiêu chí tương ứng; bằng chứng của mỗi bản phát hành gắn với source/artifact cụ thể.
 
 ### 0.1 Những gì đã làm được
 
@@ -30,7 +30,7 @@ Bảng này ghi phần đã có source hoặc bằng chứng cục bộ. Nó **k
 | README giới thiệu sản phẩm; hướng dẫn kỹ thuật và bản lưu riêng | Đã kiểm tra link/ảnh, có trong commit `5d67d3d` | T21 DONE |
 | Backlog/cách làm/tiêu chí nghiệm thu | File này + AGENTS.md; phải tiếp tục cập nhật mỗi lượt | T20 đang BLOCKED |
 
-Chưa có: workout sync/outbox/inbox/conflict engine, canonical identity xuyên thiết bị, client iOS/wearable đã kiểm thử, StoreKit hoặc dịch vụ thương mại production đã nghiệm thu. `syncAccount` không phải sync nhật ký. Đã viết code không được diễn đạt thành các phần này đã chạy thật.
+Chưa có: workout sync/outbox/inbox/conflict engine, canonical identity xuyên thiết bị, client iOS/wearable đã kiểm thử, StoreKit hoặc dịch vụ thương mại production đã nghiệm thu. `syncAccount` không phải sync nhật ký. G1 phải mô tả nhật ký là **lưu trên điện thoại**, không quảng bá chuyển lịch sử sang máy khác hay đồng hồ.
 
 ### 0.2 Checklist nghiệm thu — chỉ tick khi DONE
 
@@ -38,11 +38,11 @@ Cột “đã có” mô tả tiến độ, cột “còn thiếu” là phần 
 
 | Xong | ID | Công việc | Trạng thái | Đã có / còn thiếu trước DONE |
 |---|---|---|---|---|
-| [ ] | T01 | Baseline Android | CODE_READY | APK debug 30/12 compile và ARM64/x86_64 packaging pass; còn Kotlin/Compose/routing tests, runtime ABI và upgrade data |
-| [ ] | T02 | Contract core/đa nền tảng | TODO | Còn mapping model/API, quy tắc dữ liệu và quyết định kiến trúc có test vectors |
-| [ ] | T03 | Canonical identity/migration | TODO | Có namespace Android; chưa owner mapping xuyên thiết bị và migration được kiểm chứng |
-| [ ] | T04 | Wire models/versioning | TODO | Có model cục bộ; chưa protocol versioned và conformance vectors |
-| [ ] | T05 | Nghiệp vụ dùng chung Rust | IN_PROGRESS | Analytics/Calendar đã chuyển; còn logic trùng và hồi quy adapter |
+| [ ] | T01 | Baseline Android | IN_PROGRESS | APK debug build/test/lint pass; user xác nhận VI→EN hết nháy và trace không relaunch. Còn nâng cấp diary legacy, account namespace/switch và device regression |
+| [ ] | T02 | Contract core/đa nền tảng | IN_PROGRESS | Có draft mapping/đơn vị/ranh giới ở `docs/CORE_CONTRACT.md`; D03 và payload typed/cross-client còn mở |
+| [ ] | T03 | Canonical identity/migration | IN_PROGRESS | Đã kiểm kê `local-owner`/namespace và phác thảo migration; chưa chọn owner ID hoặc đổi dữ liệu thật |
+| [ ] | T04 | Wire models/versioning | IN_PROGRESS | Rust envelope v1 + fixture và test; còn typed payload, backend/Kotlin/Swift conformance và protocol thực |
+| [ ] | T05 | Nghiệp vụ dùng chung Rust | IN_PROGRESS | Analytics/Calendar + policy offer offline qua FFI; còn rà logic trùng và hồi quy adapter |
 | [ ] | T06 | Outbox/inbox offline | TODO | Chưa có engine bền vững/dedupe/ack/cursor/replay |
 | [ ] | T07 | Backend sync nhật ký | TODO | Backend commerce đã có; chưa API sync/paging/owner rules/hội tụ hai client |
 | [ ] | T08 | Media sync có lựa chọn | TODO | Media local đã có; còn chốt phạm vi/quota và resume/consent/cloud blob lifecycle |
@@ -50,32 +50,68 @@ Cột “đã có” mô tả tiến độ, cột “còn thiếu” là phần 
 | [ ] | T10 | Cấu hình dịch vụ thật | BLOCKED | Chờ tài khoản, cấu hình, quyền từ chủ app; chưa test provider/store thật |
 | [ ] | T11 | Trial/billing/quyền | CODE_READY | Source/backend tests; còn sandbox 5 gói, vòng đời và quyền đa client |
 | [ ] | T12 | Account/Family/deletion | CODE_READY | Source/emulator tests; còn namespace/SDK/process/deletion end-to-end và chính sách Lifetime |
-| [ ] | T13 | UI/toàn bộ luồng Android | CODE_READY | Source có; còn hồi quy UI, media, quyền và SDK trên build mới |
+| [ ] | T13 | UI/toàn bộ luồng Android | IN_PROGRESS | Pixel 9a: user xác nhận VI→EN hết nháy; trace first switch không relaunch. Còn hồi quy UI/IME/media/notification và các luồng khác |
 | [ ] | T14 | GPS/recovery thực địa | IN_PROGRESS | Fused/GPS fallback và hiển thị mượt có source; 12 policy tests + 23 session tests pass, APK compile pass; còn SDK định vị, trace 3 môn và đo thực địa |
 | [ ] | T15 | Offline map | CODE_READY | Vùng nhỏ có source; còn airplane mode/resume/quota/native namespace trên thiết bị |
 | [ ] | T16 | Wearable vertical slice | TODO | Chưa chọn/kiểm thử client đồng hồ thật và session ownership giữa thiết bị |
 | [ ] | T17 | iOS/Swift/StoreKit | TODO | Chưa Swift bindings/client/Xcode/device/store adapter được nghiệm thu |
 | [ ] | T18 | Privacy/Lifetime/licenses | CODE_READY | Draft/source inventory có; còn quyết định chủ app, URL và SBOM/notices đã duyệt |
 | [ ] | T19 | Benchmark/vận hành | TODO | Còn đo Android, giám sát/cost/backup/runbook và kiểm chứng production thích hợp |
-| [ ] | T20 | Release candidate/nghiệm thu cuối | BLOCKED | Chờ toàn bộ cổng dưới đây và chủ app duyệt bản phát hành |
+| [ ] | T20 | Release theo G1/G2/G3 | BLOCKED | G1 chưa đủ nghiệm thu, AAB release/Play Console; G2/G3 chưa tới cổng |
 | [x] | T21 | README/tài liệu phát triển | DONE | Đã tách trang sản phẩm và kỹ thuật; kiểm tra links/assets, commit `5d67d3d` |
+| [ ] | T22 | Apple Watch client | TODO | Chưa có watchOS app, đồng bộ/điều khiển phiên và kiểm thử watch thật |
 
-**Tổng tại 30/12/2026:** 1 DONE, 6 CODE_READY, 2 IN_PROGRESS, 10 TODO, 2 BLOCKED. Đây là số task đã nghiệm thu, **không phải phần trăm code đã triển khai**.
+**Tổng tại 30/12/2026:** 1 DONE, 6 CODE_READY, 2 IN_PROGRESS, 11 TODO, 2 BLOCKED. Đây là số task đã nghiệm thu, **không phải phần trăm code đã triển khai**.
 
-### 0.3 Cổng hoàn tất file = sẵn sàng phát hành
+### 0.3 Ba cổng phát hành
 
-- [ ] **R1 — Phạm vi rõ:** các quyết định D01–D08 có kết luận, người chốt và phạm vi áp dụng; không còn placeholder hoặc quyết định sản phẩm bị tự suy diễn.
-- [ ] **R2 — Triển khai và nghiệm thu:** T01–T19 và T21 đều DONE với bằng chứng theo task, không dùng CODE_READY/skip/mock để thay bước bắt buộc.
-- [ ] **R3 — Đa nền tảng:** contract/identity/sync/conflict đạt; Android–iOS và phone–wearable thuộc phạm vi đã chốt được kiểm thử thật theo T16/T17. Không quảng bá thêm hãng/OS ngoài thiết bị đã nghiệm thu.
-- [ ] **R4 — Chất lượng và riêng tư:** không còn lỗi P0/P1 đã biết về mất phiên/dữ liệu, lộ account, ghi sai giao dịch hoặc xóa/khôi phục sai; regression, migration và benchmark gắn với release candidate hiện tại.
-- [ ] **R5 — Dịch vụ/pháp lý/store:** môi trường phát hành đã cấu hình và kiểm chứng, quyền/chi phí được chủ app đồng ý, policy/terms/URLs/license/notices đạt T18, billing sandbox/RTDN/deletion jobs và monitoring đạt.
-- [ ] **R6 — Bản bàn giao:** T20 DONE; có source SHA, version, schema/protocol, artifact hash, signing/app IDs, báo cáo và duyệt phát hành của chủ app. Build/upload/publish theo quyền user cấp, không thực hiện chỉ vì đã tick bảng.
+| Cổng | Người dùng nhận được | Task cần nghiệm thu trước cổng | Chưa nằm trong cổng |
+|---|---|---|---|
+| **G1 — Android phone trên Google Play** | Ghi ba môn, nhật ký/media, bản đồ offline, tài khoản/Trial/Premium/Family trên điện thoại Android theo phạm vi V1 đã chốt | T01, T10–T15, T18–T21 trong phạm vi Android/Play; kiểm tra nghiệp vụ T05 đang dùng trên Android | Wearable, iPhone, Apple Watch, chuyển nhật ký đa thiết bị; T02–T04, T06–T09, T16–T17, T22 tiếp tục mở |
+| **G2 — wearable** | Bản cập nhật Android phone và client wearable thuộc hệ đã chọn ở D01; điều khiển phone hoặc ghi độc lập đúng chế độ đã chốt | G1 còn hợp lệ; T02–T05, T16 và T18–T20 cập nhật. Nếu đồng hồ ghi offline độc lập, thêm T06–T07/T09; T08 theo D02 | iPhone/Apple Watch; không tuyên bố hỗ trợ mọi hãng đồng hồ hoặc sync ở chế độ chỉ điều khiển |
+| **G3 — iPhone + Apple Watch** | Client iPhone và Apple Watch dùng cùng account/contract, ghi offline, đồng bộ và quyền mua qua store tương ứng | G2 còn hợp lệ; T06–T07/T09, T17, T22, conformance Android–iOS–watch, T08 nếu D02 chọn media cloud, T11–T12/T18–T20 nghiệm thu lại cho Apple | Không quảng bá thiết bị/OS chưa test |
 
-Chỉ đổi dòng đầu mục 0 thành **RELEASE_READY** khi R1–R6 đều đạt. Nếu một bằng chứng mất hiệu lực do sửa code hoặc thay cấu hình, mở lại task/cổng tương ứng.
+**G1, phát hành Google Play:**
 
-**Không tự thu hẹp “hoàn tất file”:** T16/T17 không được bỏ qua chỉ vì plan gốc từng đặt sau V1. Nếu user muốn Android V1 ra trước, phải ghi rõ quyết định đổi phạm vi và danh sách chuyển sang đợt sau, duyệt checklist của riêng Android V1; không gọi toàn bộ file hiện tại đã xong. Tương tự, media cloud/gói tỉnh-thành chỉ thay phạm vi qua quyết định được ghi nhận, không tự gắn DONE vì chưa làm.
+- [ ] Chốt hành vi Android phone theo V1, đặc biệt dữ liệu nhật ký chỉ lưu trên máy và điều gì xảy ra khi gỡ app/đổi máy; không hứa sync. Các quy tắc Trial/Family/Premium hiện có vẫn phải chạy thật trước khi bán (T11–T12).
+- [ ] T01/T13–T15: build và test bản tích lũy khi user yêu cầu; thử cài mới/nâng cấp, GPS/khôi phục/khóa màn hình, camera/media/share, offline map, hai ngôn ngữ, tiếp cận và ba môn trên thiết bị. Không còn lỗi P0/P1 mất phiên/dữ liệu/lộ account.
+- [ ] T10–T12: chốt production application ID thay `local.kinetra.dev`; cấu hình **Firebase Authentication với Google và Facebook Login (Meta)**, App Check/Firestore/Functions, Play Console/5 SKU/RTDN và quyền vận hành. Chạy sign-in/link/reauth, trial, sandbox purchase/restore, Family và xóa account end-to-end. Bất kỳ tính năng nào không đạt phải có quyết định đổi phạm vi rõ và bị gỡ khỏi build/listing, không để nút hỏng.
+- [ ] T18/T19: privacy/terms/support/account-deletion URL, Data safety, khai báo quyền vị trí/foreground service và nội dung store khớp hành vi; license/SBOM/asset review, benchmark Android, monitoring/backup/runbook backend. Rà yêu cầu Play tại ngày nộp.
+- [ ] T20: khi user yêu cầu build chung, tạo **release AAB** có versionCode/signing quản lý an toàn, test qua Play internal/closed track và xử lý báo lỗi. Nếu là tài khoản Play cá nhân tạo sau 13/11/2023, hiện cần ít nhất 12 tester tham gia closed test liên tục 14 ngày rồi xin production access; kiểm tra điều kiện đúng cho tài khoản thực tế. Ghi SHA/source/version/app ID và duyệt bản phát hành. APK debug hiện có không phải artifact Play. Chỉ ghi G1 READY khi mọi ô G1 đạt; chỉ ghi G1 LIVE sau khi Play duyệt và người dùng thực sự tải được.
 
-Checklist hoàn tất là cổng bàn giao release; thao tác store thực tế vẫn cần tài khoản/quyền và bản duyệt rõ. Không tự kích hoạt build trong lúc các cổng còn mở.
+**Thứ tự làm việc G1 (cùng task ID ở mục 0.2, không tạo backlog khác):**
+
+| Bước | Task | Việc còn làm / bằng chứng cần có |
+|---|---|---|
+| 1 | T01, T05 | Rà tích hợp nguồn mới, ABI/UniFFI, manifest, routing và quy tắc Rust/Kotlin đang dùng; test nâng cấp DB cũ, cách ly account. Build/test Android chỉ khi user yêu cầu build tích lũy; glyph navigation sau APK 15:54 vẫn chưa compile. |
+| 2 | T13 | Hồi quy trên phone: onboarding/chỉ số cơ thể, VI/EN, camera/video/gallery, Calendar Tuần/Tháng, Story/Share/Recap/widget, notification/lock screen, font lớn/TalkBack và quyền bị từ chối. |
+| 3 | T14 | Trace thực địa chạy/đi/đạp; GPS yếu/mất rồi phục hồi, Pause/Resume/Finish, tắt màn hình, kill/reboot, lệnh thông báo cũ, độ chính xác/pin. Không mất hoặc nhân đôi buổi. |
+| 4 | T15 | Tải/xóa/tiếp tục vùng offline, quota và attribution; bật airplane mode vẫn xem vùng đã tải, GPS tiếp tục ghi. Chốt chỉ quảng bá vùng nhỏ đã nghiệm thu, không gọi là gói cả tỉnh. |
+| 5 | T10 — Firebase Authentication | Chủ app chốt production package và Firebase project; bật Google và Facebook sign-in trong Firebase Authentication. Đăng ký Android app cùng SHA của key debug/release/Play App Signing, web OAuth client ID; cấu hình Meta App ID, key hash và OAuth redirect cho Facebook. Nối App Check, kiểm thử đăng nhập/link/reauth bằng tài khoản thật. Source SDK đã có, cấu hình/dịch vụ thật đang BLOCKED. |
+| 6 | T10 — Play/backend | Chốt Play Console, 5 sản phẩm, Firebase Functions/Firestore, App Check, Android Publisher, RTDN, quyền tối thiểu và ngân sách; kiểm tra cấu hình release và giao dịch sandbox. Đang BLOCKED vì thiếu quyền/cấu hình chủ app. |
+| 7 | T11 | Thử Trial 72 giờ và 5 SKU trong Play sandbox: pending, xác minh, acknowledge, restore, hủy/gia hạn/hết hạn/refund, đổi gói, offline lease; không cấp quyền sai. |
+| 8 | T12 | Thử đăng nhập/link/switch/guest adoption, Family tối đa 4 và xóa tài khoản; xử lý response xóa bị mất, dọn dữ liệu đúng owner, chốt quyền Lifetime sau xóa. |
+| 9 | T18 | Chốt privacy/terms/support/xóa tài khoản qua URL ngoài app, Data safety/quyền vị trí; rà license, logo, bản đồ, SBOM, nội dung listing và giới hạn nhật ký chỉ lưu trên phone. Cần chủ app duyệt thông tin pháp lý. |
+| 10 | T19 | Đo startup/UI/GPS/pin/bộ nhớ/dung lượng trên release candidate; backend có log an toàn, alert, quota/chi phí, backup/restore và runbook. |
+| 11 | T20 | Chốt app ID, signing/version, tạo AAB release theo yêu cầu, chạy internal/closed beta, sửa lỗi, xin production access nếu áp dụng, duyệt và gửi Play; xác nhận người dùng tải được mới đánh G1 LIVE. |
+
+T21 đã DONE. Các bước 1–4 và phần tài liệu/kiểm tra tĩnh của bước 9 có thể tiếp tục khi chưa có tài khoản dịch vụ; bước 5–6 cần chủ app cung cấp quyền/cấu hình, bước 7–8 cần sandbox/dịch vụ thật, bước 11 cần yêu cầu build và duyệt phát hành. Không đánh DONE chỉ từ source hoặc test host.
+
+**G2, wearable:**
+
+- [ ] D01 chốt hệ đồng hồ đầu tiên, thiết bị thử và **một trong hai phạm vi**: đồng hồ điều khiển phiên đang ghi trên Android phone, hoặc đồng hồ tự ghi/lưu phiên khi tách phone. G1 tiếp tục được hỗ trợ. T02–T05 chốt contract/identity/protocol và migration cần thiết từ dữ liệu phone G1.
+- [ ] Nếu chọn **điều khiển phone**, T16 phải kiểm chứng lệnh/snapshot có session ID, idempotency, ngắt kết nối và quyền owner; điện thoại vẫn là nguồn GPS/lưu dữ liệu. Không quảng bá ghi độc lập hay chuyển nhật ký. Nếu chọn **ghi độc lập**, T06–T07/T09 phải hoàn tất outbox/inbox, backend sync nhật ký, conflict/tombstone và phân quyền; hai client ghi offline rồi kết nối lại phải hội tụ, không trộn GPS/nhân đôi phiên/lộ dữ liệu Family. T08 theo D02; không chọn media cloud thì media vẫn local.
+- [ ] T16 test phone–watch thật theo chế độ đã chốt: Start/Pause/Resume/Finish, ngắt kết nối, reboot, quyền sở hữu một phiên, pin và thông báo. T18–T20 cập nhật disclosure/store listing, benchmark và phát hành bản wearable sau beta; G2 LIVE khi tải/cài được trên thiết bị đã công bố.
+
+**G3, iPhone và Apple Watch:**
+
+- [ ] T06–T07/T09 hoàn tất sync nhật ký đa thiết bị nếu G2 chỉ có đồng hồ điều khiển phone; test Android–iPhone cùng account ghi offline rồi hội tụ sau reconnect. D05/D08 bảo đảm Mac/Xcode, thiết bị, Apple Developer và quyền ký/phát hành. T17 làm Swift bindings, app iPhone, location/background, camera/media/map, account, migration, UI và StoreKit; test cùng fixtures và đồng bộ thật với Android.
+- [ ] T22 làm watchOS client theo cùng quy tắc một owner/phiên, lệnh idempotent, offline và kết nối lại; test iPhone–Apple Watch thật, đồng thời bảo đảm dữ liệu Android–iOS không lẫn hoặc nhân đôi.
+- [ ] T11–T12/T18–T20 nghiệm thu lại Apple sign-in/store entitlement, Family/Trial/deletion, App Privacy, quyền, license, hiệu năng và App Store review. G3 LIVE khi iPhone và Apple Watch đều được phát hành trên cửa hàng tương ứng và cài được trên thiết bị đã nghiệm thu.
+
+T20 lưu một biên bản release riêng cho G1/G2/G3. Task có phạm vi rộng hơn một giai đoạn chỉ chuyển DONE khi toàn bộ tiêu chí chi tiết của task đạt; việc một giai đoạn qua cổng không tự tick task ở giai đoạn sau. Nếu source/cấu hình thay đổi làm bằng chứng cũ hết hiệu lực, mở lại phần cổng liên quan. Build/upload/publish luôn theo quyền user cấp, không thực hiện chỉ vì checklist đạt.
+
+Nguồn yêu cầu Play đã đối chiếu ngày 30/12/2026: [Android App Bundle](https://developer.android.com/guide/app-bundle), [target API](https://support.google.com/googleplay/android-developer/answer/11926878), [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756), [App content/privacy](https://support.google.com/googleplay/android-developer/answer/9859455), [account deletion](https://support.google.com/googleplay/android-developer/answer/10144311), [location permission](https://support.google.com/googleplay/android-developer/answer/9799150) và [closed testing cho một số tài khoản cá nhân mới](https://support.google.com/googleplay/android-developer/answer/14151465). Quy định có thể đổi; kiểm tra lại trong Play Console trước khi nộp. Android phone hiện `targetSdk = 36`, nhưng `applicationId = local.kinetra.dev` và release chưa có signing production.
 
 ## 1. Quy tắc bắt buộc khi làm việc
 
@@ -134,12 +170,12 @@ Baseline chỉ là tình trạng ban đầu của kế hoạch, không đánh d�
 
 ## 4. Thứ tự thực thi và các cổng nghiệm thu
 
-1. **Làm ngay không cần tài khoản dịch vụ:** T01 (rà hợp đồng/khả năng compile tĩnh), T02–T05 (thiết kế và test nền tảng dùng chung), song song phần source của T12–T15.
-2. **Khi user yêu cầu build:** hoàn tất T01 và T13; sửa các lỗi compile/integration trước khi triển khai migration lên dữ liệu thật.
-3. **Sau khi contract được chốt:** T06–T09, test mô phỏng/emulator trước, không cần deploy để viết engine đồng bộ.
-4. **Khi user cấp cấu hình/quyền:** T10–T12 và phần service thật của T06/T07; nghiệm thu sandbox trước production.
-5. **Client nền tảng:** T16/T17 chạy vertical slice dùng cùng contract. Plan sản phẩm gốc là Android-first, nhưng yêu cầu 30/12 dùng checklist hoàn tất trước release: không tự bỏ các client này khỏi bảng nghiệm thu. Nếu muốn phát Android sớm hơn, xử lý quyết định phạm vi D07 trước.
-6. **Phát hành:** hoàn tất T18/T19 rồi T20 theo R1–R6 ở mục 0.3. Không gọi sync-ready chỉ từ mô phỏng, hoặc gọi toàn bộ kế hoạch release-ready khi còn task bắt buộc chưa DONE.
+1. **Ưu tiên G1:** rà T01/T13–T15 và sửa lỗi phone hiện có; đồng thời hoàn thiện source/kiểm tra cục bộ T10–T12/T18/T19. T05 phải kiểm tra các quy tắc Android đang dùng; phần chuẩn hóa đa nền tảng tiếp tục ở G2. T02–T04 có thể thiết kế song song để tránh migration phá dữ liệu G1, nhưng không chặn G1 chỉ vì chưa có client khác.
+2. **Khi user yêu cầu build tích lũy:** compile/test Android, nâng cấp dữ liệu và thử máy thật; khi chuẩn bị G1, tạo release AAB với package/signing production riêng sau khi được giao quyền. Không dùng APK debug làm bằng chứng store.
+3. **Khi user cấp cấu hình/quyền:** nghiệm thu T10–T12 với provider và Play sandbox; hoàn thành store listing, privacy, beta và vận hành theo G1. Đưa G1 lên Play chỉ sau cổng G1 và duyệt phát hành.
+4. **Sau G1, chuẩn bị G2:** T02–T05 chốt contract/identity và quy tắc dùng chung. D01 quyết định đồng hồ chỉ điều khiển phone hay tự ghi độc lập. Trường hợp tự ghi cần T06–T07/T09 trước release; T08 theo D02. T16 nghiệm thu trên wearable được chọn, rồi phát hành G2.
+5. **Sau G2, chuẩn bị G3:** hoàn tất T06–T07/T09 nếu G2 chỉ điều khiển phone; T17 làm iPhone/StoreKit, T22 làm Apple Watch; nghiệm thu Android–iOS–watch và store/privacy/operation mới, rồi phát hành G3.
+6. **Mỗi lần phát hành:** T18–T20 phải có bằng chứng riêng cho phiên bản và nền tảng tương ứng. Không gọi sync-ready chỉ từ mô phỏng, hoặc gọi toàn bộ lộ trình DONE khi G2/G3 còn mở.
 
 ### Điều kiện để nói “đã sync đa thiết bị”
 
@@ -149,7 +185,7 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 
 ### T01 — Kiểm chứng baseline Android mới
 
-**Ưu tiên P0 · CODE_READY · APK debug 30/12 build pass; còn test/integration/device.**
+**Ưu tiên P0 · IN_PROGRESS · APK debug 30/12 build pass; lỗi locale đã được user xác nhận hết nháy trên Pixel 9a, còn các ca nghiệm thu khác.**
 
 - Cách làm: rà manifest/Context namespace, WorkManager manual init, AccountRestartActivity/NoDisplay, Firebase/Credential Manager/Billing API; khi được yêu cầu thì regenerate UniFFI/native libs, compile, chạy Kotlin/Robolectric/Compose tests hiện có và 5 routing tests. Giữ app ID/key debug hiện tại khi cài đè nếu không có chỉ dẫn khác.
 - Xong khi: build/test phù hợp pass; mở diary legacy không mất dữ liệu; đổi locale không mất scope; Sign out/switch không mở nhầm DB/media; process restart không lặp hoặc làm sống lại worker của user cũ.
@@ -157,30 +193,36 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Chưa đủ: parse Kotlin hoặc unit Rust pass không thay compile/SDK test.
 
 - Build theo yêu cầu 30/12/2026: `:app:assembleDebug` pass; Rust/UniFFI + Android compile/ARM64/x86_64 package đã thực hiện, apksigner/zipalign pass. Sửa import Properties trong Gradle, pin Firebase BoM 34.18.0 tương thích Kotlin 2.2. Artifact/hash/lệnh/giới hạn ở [docs/BUILD_REPORT.md](docs/BUILD_REPORT.md). T01 giữ CODE_READY vì chưa unit/Compose/routing test, cài đè/migration và SDK/device acceptance. Các ghi chú “chưa compile” trước build trong T13–T15 là lịch sử, không phải tình trạng artifact mới.
+- Lượt T01–T05 tối 30/12: 88 Android/JVM tests và lint 0 error; sửa guard quyền GPS ở điểm đăng ký Fused Location và đặt style API27 vào `values-v27`. APK mới cài **mới** và mở được trên Pixel 9a, chưa có bài nâng cấp từ database/phiên bản cũ hoặc nghiệm thu account/GPS/media đầy đủ. Xem đầu [BUILD_REPORT](docs/BUILD_REPORT.md). T01 vẫn CODE_READY.
+- Review device sau cài: đổi VI→EN lần đầu chớp và về Home. Event log Android ghi `wm_relaunch_resume_activity` và destroy/create MainActivity gần thời điểm đổi locale; chưa đủ chứng cứ quy nguyên nhân sâu hơn. Source mới lưu đích Profile một lần qua relaunch/remount, ghi debug trace cho locale/lifecycle/tab và thêm mục chia sẻ log trong bản debug. APK sửa lỗi đã build/cài mới ngày 30/12; chờ user test để xác nhận còn chớp hoặc reset tab hay không. T01 vẫn IN_PROGRESS.
+- User test APK hash `ce619b65…e8008b8`: VI→EN không còn nháy. Debug trace 22:51 ghi `activity_configuration` sau VI→EN và EN→VI, không có `main_destroyed`/`main_created` giữa các lần đổi; event log không có `wm_relaunch_resume_activity` mới. Đây là nghiệm thu riêng lỗi locale trên Pixel 9a, chưa thay ca nâng cấp diary legacy/account isolation của T01.
 
 ### T02 — Chốt ranh giới core và hợp đồng đa nền tảng
 
-**P0 · TODO · có thể tự làm ngay.**
+**P0 · IN_PROGRESS · draft contract và vector đầu tiên đã có.**
 
 - Cách làm: kiểm kê từng model/API/storage field hiện có; ghi contract Android/iOS/wearable và backend. Tách business model dùng chung khỏi UI/Context/SDK; quy định đơn vị, null/unknown, lỗi, giới hạn payload và chủ sở hữu dữ liệu. Chốt phiên bản protocol/schema và cách nâng cấp.
 - Xong khi: có bảng mapping field/API và quyết định rõ cho từng nơi đang đặc thù Android; có danh sách migration cần thiết; hợp đồng không phụ thuộc đường dẫn, Firebase SDK object hoặc đồng hồ của riêng một thiết bị. Chốt phạm vi sync text/GPS/metadata trước, media ở T08.
 - Bằng chứng: tài liệu contract trong repo + test vectors; mọi quyết định còn mở được ghi ở mục 7, không tự gọi là đã được user duyệt.
+- Đã thêm [CORE_CONTRACT](docs/CORE_CONTRACT.md) kiểm kê các domain chính và ranh giới adapter; còn mapping field đầy đủ/typed payload và D03 nên chưa DONE.
 
 ### T03 — Canonical identity và migration dữ liệu cũ
 
-**P0 · TODO · phụ thuộc T02; apply lên app thật phụ thuộc T01.**
+**P0 · IN_PROGRESS · kiểm kê/draft; apply lên app thật phụ thuộc T01 và D03.**
 
 - Cách làm: định nghĩa account ID ổn định của Kinetra, mapping identity provider và store customer; device ID/installation ID/source ID có vòng đời rõ. Map namespace Android và `local-owner` cũ sang canonical owner, giữ session/media IDs. Không đổi dữ liệu chỉ vì user đổi phương thức login.
 - Xong khi: migration idempotent, không mất hoặc nhân đôi buổi/ảnh; ngắt migration rồi chạy lại được; A không đọc/ghi được B qua FFI, file, URI, cache, widget hoặc worker. Guest adoption là lựa chọn rõ, không âm thầm gộp account.
 - Test: legacy có/không dữ liệu, nhiều account trên một máy, reinstall, liên kết provider, lỗi I/O giữa chừng và rollback/khôi phục được định nghĩa. Nếu gộp hai account đã tồn tại chưa có cơ chế xác minh cả hai thì phải từ chối rõ, không tự merge.
+- Đã xác định namespace Android dùng Firebase UID hash nhưng SQLite/media scoped vẫn là `local-owner`; draft migration ở CORE_CONTRACT. Không rewrite dữ liệu trên máy user khi canonical ID và transactional migration chưa chốt/kiểm thử.
 
 ### T04 — Wire models và versioning trong Rust
 
-**P0 · TODO · phụ thuộc T02/T03.**
+**P0 · IN_PROGRESS · envelope v1 đã có; protocol hoàn chỉnh phụ thuộc T02/T03.**
 
 - Cách làm: model versioned envelope cho operation/record: account, entity, operation ID, actor device, base/entity revision, source sequence và thời gian UTC; monotonic time/boot chỉ có nghĩa trong nguồn tương ứng. Quy định create/update/delete, ordering, idempotency và lỗi unsupported version.
 - Xong khi: serialization test vectors dùng được cho Kotlin/Swift/backend; duplicate/unknown/missing field và phiên bản cũ/mới có hành vi xác định. Không nhận thành công rồi âm thầm bỏ trường/dữ liệu tương lai. Mét, m/s, ms, WGS84, timezone và giá trị chưa xác định nhất quán.
 - Test: round-trip, dữ liệu hỏng/quá lớn, đổi timezone/DST, restart/boot khác, compatibility tối thiểu phiên bản hiện tại + phiên bản trước nếu được hỗ trợ.
+- Đã thêm Rust `wire.rs`, fixture v1 và 4 tests round-trip/invalid/future version/size. Đây mới là envelope; payload chưa typed, không có decoder Kotlin/Swift/backend hay protocol sync thật. v0 wire chưa từng tồn tại để hỗ trợ ngược.
 
 ### T05 — Đồng nhất nghiệp vụ Rust và FFI
 
@@ -189,6 +231,7 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Cách làm: rà History/editor/Recap chọn khoảng ngày, offline visit/offer ledger và quyền còn trùng ở Kotlin. Chuyển phần nghiệp vụ có ích sang Rust, giữ renderer/formatting/geocoder/SDK ở adapter. Không gọi FFI cho từng pixel/UI frame hoặc đưa byte ảnh/video qua FFI.
 - Xong khi: mỗi quy tắc có một nguồn quyết định, Kotlin/Swift chỉ chuyển input và hiển thị output; test hồi quy chứng minh cùng kết quả/định nghĩa trước đó. Mọi đổi định nghĩa phải ghi riêng và có đồng ý sản phẩm.
 - Bằng chứng: API mới, mapping caller, fixtures và tests; benchmark khi tuyên bố tăng tốc. Core Rust host pass chưa chứng minh hiệu năng UI.
+- Đã chuyển điều kiện offer bản đồ offline (có lượt saved trước đó trong vùng + chưa ghi quyết định) sang Rust/UniFFI, giữ Geocoder/ledger/WorkManager ở Android; 1 test policy Rust và Kotlin compile/JVM suite pass. Còn rà History/editor/Recap và quyền trùng để DONE.
 
 ### T06 — Outbox/inbox bền vững và engine đồng bộ offline
 
@@ -211,7 +254,7 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 **P1 · TODO · phụ thuộc T04/T07; quota/phạm vi lưu cloud cần chốt.**
 
 - Cách làm: định nghĩa metadata và blob IDs, upload/download resume/chunk/checksum, thumbnail và original riêng; file tạm → file hoàn chỉnh atomically; consent/Wi-Fi/budget/cancel và xóa. Cho metadata/tuyến sync trước nếu chưa chọn sync ảnh/video.
-- Xong khi: retry không tạo thêm ảnh; không hiện file dở; thiếu dung lượng hoặc từ chối upload vẫn giữ original và tracking. Account switch/xóa không lộ URI hoặc tiếp tục upload nhầm owner.
+- Xong khi: D02 chốt phạm vi. Nếu chọn media cloud, retry không tạo thêm ảnh, không hiện file dở; thiếu dung lượng hoặc từ chối upload vẫn giữ original và tracking; account switch/xóa không lộ URI hoặc tiếp tục upload nhầm owner. Nếu chọn chỉ media local, mọi client/store listing nói rõ giới hạn, không có upload ngầm và các đường dẫn sync media không còn chạy; bằng chứng kiểm tra được lưu trước khi tick DONE.
 - Test: ngắt ở nhiều mốc, ảnh/video dọc/ngang, lớn/nhỏ, hash sai, quota, token hết hạn. Không mặc định upload mọi ảnh hoặc hứa video cloud không giới hạn.
 
 ### T09 — Xung đột, xóa và hội tụ giữa thiết bị
@@ -237,6 +280,7 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Cách làm: test SDK thật cho trial 72h, restore, pending, ack retry, hủy/gia hạn/grace/on-hold/refund/revoke, replacement/deferred và Lifetime dừng renewal cũ. Model entitlement chung có source/store/expiry/verification; mỗi store có adapter xác minh riêng.
 - Xong khi: đủ 5 SKU theo plan; không cấp quyền từ callback chưa verify; không mua trùng do retry; trial không reset qua reinstall/provider link; offline lease hết đúng hạn và GPS vẫn ghi. Android/iOS dùng cùng quyền account khi adapter iOS được triển khai, không giả Google receipt thành App Store receipt.
 - Bằng chứng: sandbox purchase IDs đã che dữ liệu nhạy cảm, state transitions và test expired/offline. Chính sách store/địa bàn kiểm tra ở thời điểm phát hành, không lấy mức phí/quy tắc cũ làm cố định.
+- Cổng G1 kiểm chứng đầy đủ trên Android/Play, gồm quyền account qua đăng nhập lại; phần StoreKit/quyền xuyên Android–iOS nghiệm thu lại ở G3. T11 chỉ DONE khi toàn bộ tiêu chí đa store của task đạt; G1 có thể qua khi phần Android/Play đạt và giới hạn được công bố rõ.
 
 ### T12 — Account, migration, Family và xóa end-to-end
 
@@ -245,10 +289,11 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Cách làm: chạy 5 routing tests, SDK linking/collision/reauth, legacy/guest adoption/separate account, switch khi background/rotate, export/notification/widget cleanup. Nghiệm thu Family 4 người, lời mời hết hạn/dùng lại/ghế cuối/rời/giải thể; xóa có recent auth, cancel renewal, fences/retry và cleanup.
 - Xong khi: không lộ dữ liệu giữa account; owner không xem dữ liệu member; account xóa không còn truy cập hoặc tự được tạo lại bởi request cũ. **Phải giải quyết ca response xóa bị mất hoặc auth bị xóa trước khi client nhận xác nhận**, không chỉ case server trả success; dọn local đáng tin cậy mà không xóa namespace người khác.
 - Test: process kill tại từng bước, lỗi I/O/network, dữ liệu cũ, pending payment, owner xóa group, thiết bị thành viên offline. Chốt/duyệt chính sách khôi phục Lifetime sau xóa; source hiện tại mất liên kết mua và chưa phải quyết định sản phẩm đã duyệt.
+- Cổng G1 yêu cầu account/Family/xóa và cách ly trên Android + backend thật, kể cả response xóa bị mất. Hội tụ nhật ký trên nhiều thiết bị theo T09 là cổng G2 nếu đồng hồ ghi độc lập, muộn nhất G3 khi có iPhone; không được quảng bá trong G1.
 
 ### T13 — Hồi quy UI và toàn bộ luồng Android
 
-**P0 · CODE_READY · phần chạy cần user yêu cầu build và thiết bị/emulator.**
+**P0 · IN_PROGRESS · lỗi locale trên Pixel 9a đã có sửa source, chờ build/thiết bị.**
 
 - Cách làm: checklist so HTML ở 360/412 dp, sáng/tối, VI/EN, font lớn, TalkBack và vùng chạm. Kiểm tra photo sheet không cắt đáy, avatar preview/edit, đổi locale, Start/ripple, GPS preview/location prompt, ⓘ/theme/marker môn.
 - Xong khi: Camera/Calendar/album/Story ảnh-video/Share/Recap/widget và notification actions hoạt động đúng quyền; preview = file xuất; cancellation không ghi kết quả cũ vào view mới; gallery không bị dùng làm ảnh camera buổi tập ngoài quy tắc plan.
@@ -268,6 +313,7 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Review Audio sau APK `fa035a28…` (30/12/2026): trạng thái hiển thị bằng loa bật/loa gạch chéo trong row và tiêu đề dialog; bỏ subtitle Đang bật/tắt, dòng Thông báo mỗi kilomet và Switch. Nút Xong thay bằng Bật/Tắt theo hành động ngược trạng thái hiện tại, toggle/persist ngay và giữ popup mở; Thử giọng thay icon micro có nhãn truy cập, vẫn phát TTS mẫu, không thu âm. Hướng dẫn VI/EN dùng “mỗi kilomet”, phần đạp xe thành đoạn mới. SettingsRow thêm modifier tuỳ chọn để giữ stateDescription cho TalkBack, không hiện text trạng thái. UI test row đã cập nhật, chưa chạy; kiểm tra PSI/XML/reference/call sites/diff. Chưa compile/build lượt sửa này, APK đã bàn giao trước không chứa thay đổi.
 
 - Review Ngôn ngữ/Giao diện sau APK 30/12/2026: bỏ Thiết lập, appearance selector 3 mục và language row/hint; header Profile thêm badge VI/EN mở picker 2 radio options, chọn sẵn `AppLanguage.locale(context).language` thay mode `system`. Internal defaults hệ thống và override người dùng được giữ, không reset preference hoặc đổi lifecycle locale. Theme icon toggle chỉ sáng/tối theo trạng thái hiện tại; private notification chuyển vào danh sách chính. Call sites Profile/main/debug preview được cập nhật; PSI 77/0, resource/call-site/diff checks; chưa compile/UI/device, không build APK. Cần thử fresh settings + máy VI/EN, override cũ/system locale/theme thay đổi, chọn/persist/reopen, đổi ngôn ngữ lúc đang ghi và nháy màn hình.
+- Pixel 9a sau APK `fadffcdf…32b703`: user thấy lần đầu VI→EN chớp và về Home. Source mới giữ tab Profile qua locale relaunch/remount, log các mốc vào file debug private có giới hạn và cho chia sẻ từ Cá nhân. Chưa build lại; cần thử VI→EN lần đầu, EN→VI, đang ghi, đổi theme/rotation và xác nhận không reset tab/phiên. Xem [LANGUAGE_FLICKER_FIX](docs/LANGUAGE_FLICKER_FIX.md).
 
 - Review chuông thông báo sau APK 30/12/2026: thêm chuông sau VI/EN và theme ở ngoài cùng phải header Cá nhân. Home/Profile dùng cùng callback mở popup rỗng VI/EN cho cập nhật/giải chạy; bỏ hành vi chuông Home dẫn sang Android Settings. Không badge/sự kiện giả, không thêm SDK push/quyền/traffic/backend. User xác định nội dung cập nhật và giải chạy sẽ dùng sau; feed/push/read-unread chưa triển khai và không được đánh DONE. Kiểm tra PSI/XML/reference/call sites/diff; chưa compile/UI/device, không build APK.
 
@@ -300,16 +346,16 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 
 ### T16 — Wearable vertical slice và quyền sở hữu phiên
 
-**P1 · TODO · phụ thuộc T02–T07; lựa chọn thiết bị thực cần user.**
+**P1 · TODO · phụ thuộc T02–T05; nếu đồng hồ ghi độc lập thì thêm T06–T07/T09. Lựa chọn thiết bị thực ở D01.**
 
-- Cách làm: dựng adapter mô phỏng trước rồi Wear OS/hardware đã chọn. Cùng core/contract cho Start/Pause/Resume/Finish, snapshot và lưu/truyền buổi offline. Chọn nguồn ghi chính rõ; phương án ban đầu là một owner cho một recording, không tự handoff giữa buổi. Handoff nếu cần phải có protocol và test riêng.
+- Cách làm: dựng adapter mô phỏng trước rồi wearable/hardware đã chọn. Cùng contract cho Start/Pause/Resume/Finish và snapshot. Nếu chỉ điều khiển phone, GPS/SQLite ở phone và lệnh watch không tạo phiên độc lập. Nếu tự ghi, dùng core/contract cho lưu/truyền buổi offline và nghiệm thu sync. Chọn nguồn ghi chính rõ; phương án ban đầu là một owner cho một recording, không tự handoff giữa buổi. Handoff nếu cần phải có protocol và test riêng.
 - Xong khi: start từ một phía không tạo hai buổi; remote command có operation/session/device/expected-state, retry không lặp tác dụng; lệnh cũ không tác động phiên mới. Nguồn GPS hai thiết bị không bị trộn thành tuyến giả.
 - **Disconnect/lease timeout không tự Pause tracking.** Chỉ chặn/làm rõ quyền ghi hoặc lệnh remote không an toàn, giữ dữ liệu local để sync sau. Đồng hồ độc lập giữ được buổi rồi đồng bộ lại nếu đó là phạm vi thiết bị đã chọn.
 - Bằng chứng: ít nhất một phone–watch client thật, trace disconnect/reconnect/offline, clock/boot khác. Fake watch chỉ nghiệm thu contract, không nghiệm thu Wear OS/Apple Watch.
 
 ### T17 — iOS/Swift adapter và tương thích Rust
 
-**P1 · TODO · phụ thuộc T02–T07; build/device cần macOS/Xcode/SDK phù hợp.**
+**P1 · TODO · phụ thuộc T02–T07/T09; build/device cần macOS/Xcode/SDK phù hợp.**
 
 - Cách làm: Swift UniFFI bindings và đóng gói Rust cho simulator/device, adapter lifecycle/location/storage, UI SwiftUI; chạy cùng fixtures/contract conformance như Android. StoreKit/identity/Live Activities theo từng mốc riêng, không nhét Android SDK vào core.
 - Xong khi: Android và iOS cho cùng kết quả core trong sai số quy định; một phiên offline trên mỗi client sync được và không nhân đôi; migration/schema/version tương thích. StoreKit phải xác minh server-side trước khi bán trên iOS.
@@ -333,10 +379,10 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 
 ### T20 — Release và nghiệm thu cuối
 
-**P0 cho phát hành · BLOCKED bởi các cổng bắt buộc chưa hoàn tất.**
+**P0 cho từng lần phát hành · BLOCKED vì G1 chưa đủ bằng chứng.**
 
 - Cách làm: tổng hợp phiên bản schema/FFI/protocol/min-supported-client, app version/signing, checklist permissions/store/brand/license/privacy, internal/closed beta và xử lý lỗi. Bám quy tắc store tại thời điểm gửi.
-- Xong khi: T01–T19 và T21 đều DONE theo phạm vi hiện tại, D01–D08 đã chốt và các cổng R1–R5 đạt; không còn lỗi mất dữ liệu/lộ account/P0/P1. Có release candidate/bằng chứng và chủ app duyệt release rõ ràng để hoàn tất R6. Nếu user đổi sang đợt Android V1 riêng, ghi lại danh sách task được chuyển kỳ và checklist đã duyệt trước khi nghiệm thu; không tự bỏ task iOS/wear/sync.
+- Xong từng cổng khi: toàn bộ ô G1, G2 hoặc G3 ở mục 0.3 đạt trên phiên bản tương ứng, không còn lỗi P0/P1; có release candidate, bằng chứng store/beta và chủ app duyệt bản phát hành. T20 giữ các biên bản riêng; task chưa đến giai đoạn vẫn mở. Toàn bộ lộ trình chỉ DONE sau G3.
 - Artifact/build/publish: chỉ theo yêu cầu user. Ghi hash, app ID, version, signing fingerprint, commit, môi trường và báo cáo. Không tự upload hoặc thu phí thật.
 
 ### T21 — README giới thiệu sản phẩm và tài liệu phát triển
@@ -346,6 +392,14 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 - Cách làm: viết README tập trung giới thiệu Kinetra, trải nghiệm/tính năng và ảnh minh họa có ghi rõ dữ liệu mẫu; chuyển hướng dẫn kỹ thuật sang `docs/DEVELOPMENT.md`, lưu nội dung README cũ ở `docs/archive/README_DEVELOPMENT_2026-12-29.md` và sửa đường dẫn tương đối.
 - Xong khi: trang chính không còn log build/test hoặc ghi chú review; phân biệt Android đang phát triển với roadmap iOS/wearable/sync; tài liệu kỹ thuật và nội dung cũ vẫn tìm được, các liên kết/ảnh nội bộ tồn tại. Không thay source, tài nguyên gốc hoặc chạy build.
 - Bằng chứng: kiểm tra Markdown/local paths và `git diff --check`; không chạy test app vì chỉ sửa tài liệu. README và tài liệu đã có trên main ở commit `5d67d3d`. Task kế tiếp về kỹ thuật vẫn là T02/rá soát T01.
+
+### T22 — Apple Watch client
+
+**P1 cho G3 · TODO · phụ thuộc T02–T07/T09 và iPhone T17; cần Mac/Xcode/Apple Watch thật.**
+
+- Cách làm: watchOS app dùng contract/identity và quyền account đã nghiệm thu, chọn nguồn ghi chính, snapshot và lệnh Start/Pause/Resume/Finish có operation ID/session ID. Ghi offline trên đồng hồ nếu phạm vi được chốt; truyền lại khi kết nối mà không nhập GPS từ hai nguồn vào cùng tuyến.
+- Xong khi: iPhone–Apple Watch thật xử lý được ghi/điều khiển, mất kết nối, reboot, lệnh trễ, đổi account, hết quyền và xóa; một phiên chỉ có một owner, không tự Pause do timeout. Không lộ nhật ký Family và không nhân đôi buổi sau retry.
+- Bằng chứng: build/test watchOS, trace trên thiết bị, phiên bản OS/model, pin và phát hành qua kênh Apple phù hợp. Simulator không thay chứng cứ phần cứng; quyền dùng chung với Android phải kiểm thử qua backend thật.
 
 ## 6. Mẫu ghi tiến độ/bằng chứng cho từng lượt
 
@@ -371,13 +425,13 @@ Mỗi lỗi mới thêm vào task tương ứng với bước tái hiện, mong 
 
 | ID | Cần chốt | Cách tiến hành trước khi chốt |
 |---|---|---|
-| D01 | Wearable đầu tiên: Wear OS hay hãng khác; standalone hay remote điều khiển | Làm contract/adapter giả, không chọn API hãng và không hứa hỗ trợ mọi thiết bị. |
-| D02 | Cloud sync chỉ workout/metadata hay cả media, quota/Wi-Fi/retention/chi phí | Thiết kế metadata và blob contract; không upload tự động/bật dịch vụ tính phí. |
+| D01 | G2: wearable đầu tiên là Wear OS hay hãng khác; standalone hay remote điều khiển | Chưa chốt hãng. Làm contract/adapter giả, không chọn API hãng và không hứa hỗ trợ mọi thiết bị. Nếu chọn Wear OS, phát hành qua Play sau khi nghiệm thu store/watch; hãng khác dùng kênh phù hợp. |
+| D02 | G2/G3: cloud sync workout/metadata; media cloud có hay không, quota/Wi-Fi/retention/chi phí | G1 giữ nhật ký/media trên phone. Thiết kế metadata và blob contract; không upload tự động/bật dịch vụ tính phí. T08 vẫn mở tới khi phạm vi được chốt và nghiệm thu tương ứng. |
 | D03 | Canonical identity, conflict/handoff và minimum client version | T02 đề xuất có test vectors; ghi quyết định trước T03/T04 migration. Không tự merge account hoặc GPS stream. |
 | D04 | Firebase/Meta/Play account, app ID/key/SKU/deploy quyền | Giữ T10 BLOCKED; tiếp tục core và emulator. Không đổi production ID/key/SKU đã phát hành khi không được yêu cầu. |
 | D05 | macOS/Xcode, iPhone/watch và Android tham chiếu | Làm source/host conformance trước; ghi test thực chưa chạy. |
 | D06 | Operator/contact/market/age, Lifetime sau xóa, retention và pháp lý | Giữ draft, không publish placeholder hoặc coi đây là ý kiến pháp lý đã duyệt. |
-| D07 | Phạm vi và thứ tự phát hành | Yêu cầu 30/12 là hoàn tất checklist trước release. Giữ tất cả task là bắt buộc cho hoàn tất file; chỉ tách Android V1 sớm khi user duyệt phạm vi mới rõ ràng. |
+| D07 | **Đã chốt 30/12/2026:** G1 Android phone trên Google Play → G2 wearable → G3 iPhone + Apple Watch | Mỗi cổng có checklist mục 0.3; G1 không bị chặn bởi T02–T04/T06–T09/T16–T17/T22. Các task đó vẫn mở, không được gọi DONE hoặc quảng bá khi chưa nghiệm thu. G1 không hứa đồng bộ nhật ký/đổi máy. |
 | D08 | Apple Developer/App Store Connect, signing/StoreKit sandbox và quyền phát hành iOS | Chuẩn bị adapter/test contract cục bộ; không tạo account trả phí/ký/phát hành khi chưa có cấu hình và quyền chủ app. |
 
 Chỉ hỏi user thông tin thực sự chặn bước kế tiếp; không yêu cầu cung cấp mật khẩu, OTP hay thông tin thẻ. Quyết định kỹ thuật thuận nghịch trong phạm vi task có thể tự làm và ghi lại.
@@ -441,3 +495,15 @@ Chỉ hỏi user thông tin thực sự chặn bước kế tiếp; không yêu 
 | 30/12/2026 | T13 CODE_READY: theo user review icon nút giữa, tách nền xanh/trắng bằng imagegen, asset glyph alpha trong suốt; nền nút dùng surface đồng bộ thanh navigation, nét tint theo theme/selected; giữ circle ripple/hit target/callback. Gốc icon_logo.svg giữ nguyên. | Kiểm tra alpha, render browser glyph đen trên nền trắng sạch (/tmp/kinetra-glyph-inspect.png) và Kotlin PSI83/0/diff; chưa compile/build/device. APK15:54 chưa gồm sửa này. |
 
 | 30/12/2026 | User yêu cầu commit/push main: body profile/calorie model1, live media, logo toàn app/status bar, VI/EN toggle, notification lockscreen/bỏ icon môn và glyph navigation tách nền cùng tài liệu. | APK15:54/65Rust+14Android tests là bằng chứng cho phần trước glyph; glyph mới chỉ PSI83/0, alpha/render/diff pass, chưa compile/build. Giữ T05 IN_PROGRESS/T13 CODE_READY/T14 IN_PROGRESS/release NOT_READY. Không đưa APK/cache vào Git. |
+
+| 30/12/2026 | D07 đổi phạm vi phát hành theo user: G1 Android phone có thể tải từ Google Play, G2 wearable, G3 iPhone + Apple Watch. Thêm T22; T20 chia biên bản/cổng riêng, giữ backlog sync và đa nền tảng mở. | Chỉ cập nhật kế hoạch từ source `b51a3fd` và đối chiếu tài liệu Play hiện hành; G1 NOT_READY. Chưa compile/test/build/AAB/device/Play upload trong lượt này. Việc kế tiếp: T01/T13–T15 rà phone, T10–T12/T18–T19 chuẩn bị Play; build tích lũy khi user yêu cầu. |
+
+| 30/12/2026 | User tập trung G1: chia G1 thành 10 bước thực thi dùng lại T01/T05/T10–T15/T18–T20, giữ T21 DONE và G2/G3 mở. | Chỉ đối chiếu kế hoạch, source Gradle/manifest và báo cáo cũ; chưa compile/test/build/deploy. G1 vẫn NOT_READY, T10 BLOCKED vì cấu hình/quyền dịch vụ. Bước tiếp theo có thể tự làm: rà T01/T05 và kiểm tra tĩnh T13–T15; build tích lũy chờ user yêu cầu. |
+
+| 30/12/2026 | User nhắc luồng đăng nhập: tách T10 trong checklist G1 thành bước Firebase Authentication Google/Facebook và bước Play/backend, tổng 11 bước. | Đã đối chiếu source `AccountStore.kt` có FirebaseAuth, Google Credential Manager và Facebook SDK; chưa cấu hình Firebase/Meta thật hoặc login thiết bị. T10 giữ BLOCKED, T12 CODE_READY. Tiếp theo rà source T01/T05; chủ app chốt app ID/Firebase/Meta khi tới bước 5. |
+| 30/12/2026 | User yêu cầu bắt đầu T01–T05, build APK và cài Pixel 9a: thêm draft contract, wire v1 fixture/tests, policy offer offline Rust/FFI; sửa 2 lint errors về quyền GPS và style API27. | Rust 70/70, Android/JVM 88/88, lint 0 error/185 warning, APK debug hash `fadffcdf…32b703` ký/căn chỉnh pass; `adb install -r` Success và MainActivity cold launch OK. Cài mới, chưa kiểm tra nâng cấp DB/login/provider/GPS/media thực; T01 CODE_READY, T02–T05 IN_PROGRESS, G1 NOT_READY. Xem BUILD_REPORT/CORE_CONTRACT; không commit/push. |
+| 30/12/2026 | User báo lần đầu VI→EN chớp/về Home và yêu cầu quy tắc luôn thêm debug logs, debug APK có nơi lưu/trích xuất. Đã thêm quy tắc AGENTS, log riêng account/không backup/rotation, mục chia sẻ log chỉ ở debug; giữ đích Profile qua locale relaunch/remount. | Android event log có `wm_relaunch_resume_activity` + destroy/create MainActivity gần thời điểm đổi locale. Source/XML/diff kiểm tra tĩnh; chưa compile/test/build/cài lại theo quy tắc build tích lũy. T01/T13 IN_PROGRESS; cần chạy lại trên Pixel 9a khi user yêu cầu build, G1 NOT_READY. |
+| 30/12/2026 | User yêu cầu build tích lũy, xóa app cũ và cài mới Pixel 9a để tự test VI→EN. | `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug` pass; 88/88 JVM tests, lint 0 lỗi/190 cảnh báo, APK SHA-256 `8e63de85…fe339` ký v2/zipalign pass. `adb uninstall` và `adb install` đều Success; package hiện diện. Chưa tự chạy UI/test locale, chưa kiểm tra nâng cấp dữ liệu vì đã gỡ app cũ. T01/T13 IN_PROGRESS, G1 NOT_READY; xem BUILD_REPORT. |
+| 30/12/2026 | User test APK mới: lần đầu VI→EN còn nháy, không còn về Home. Đọc trace debug và Android event log trên máy; sửa manifest MainActivity thêm `screenLayout` và ghi mask vào trace. | Lần đầu `main_destroyed configuration=true`/`main_created restored=true`, `wm_relaunch_resume_activity` mask hex `2104`; manifest APK chỉ `2004`, thiếu `0100` screenLayout. Hai lần đổi sau không relaunch. Source/XML/diff kiểm tra tĩnh, chưa compile/build/cài sửa mới. T01/T13 IN_PROGRESS, G1 NOT_READY; xem LANGUAGE_FLICKER_FIX. |
+| 30/12/2026 | User yêu cầu build lại, xóa app trên máy và cài mới để tự test lần đổi VI→EN đầu tiên. | `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug` pass, 88/88 JVM tests, lint 0 lỗi/190 cảnh báo; APK SHA-256 `ce619b65…e8008b8` ký v2/zipalign pass, manifest `MainActivity.configChanges=0x2104`. Uninstall/install Pixel 9a đều Success, firstInstallTime 22:48:15. Chưa mở UI sau cài; chờ user test, T01/T13 IN_PROGRESS, G1 NOT_READY. |
+| 30/12/2026 | User xác nhận APK 22:48 đổi ngôn ngữ đã ổn và hỏi T01–T05 đã xong chưa. | Trace trên Pixel 9a ghi VI→EN/EN→VI qua `activity_configuration`, không destroy/create hoặc relaunch mới; chấp nhận riêng lỗi nháy. T01 còn nâng cấp DB cũ/account isolation/device cases; T02 draft contract, T03 canonical owner/migration, T04 typed payload/conformance, T05 rà nghiệp vụ Rust/FFI còn mở. T01–T05 vẫn IN_PROGRESS, G1 NOT_READY; không build lượt này. |

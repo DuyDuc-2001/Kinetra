@@ -1,3 +1,39 @@
+# T01–T05 Android build và cài Pixel 9a — 30/12/2026
+
+## APK tích lũy sau sửa mask relaunch — 22:48, 30/12/2026
+
+Theo yêu cầu user, build từ HEAD `b51a3fd` + working tree hiện tại. `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug` **BUILD SUCCESSFUL** (JDK 17; log `.tools/t01-t05-screenlayout-build.log`). Android/JVM **88/88 pass**, lint **0 errors, 190 warnings**. Rust `buildRust` up-to-date, không chạy lại Rust tests trong lượt này.
+
+- APK: `android/app/build/outputs/apk/debug/app-debug.apk` — **67.773.507 byte**, SHA-256 `ce619b65413d7a3e5744e646eeb9d9e51c7643bf421b5b651267c647be8008b8`.
+- Manifest đã đóng gói xác nhận `MainActivity.configChanges=0x2104`; chữ ký v2 và `zipalign -c -P 16 4` pass.
+- `adb -s 5A021JEBF09382 uninstall local.kinetra.dev` **Success**, `adb install` APK mới **Success**; `pm path` thấy package, firstInstallTime **22:48:15**. Đây là cài mới, dữ liệu app cũ đã xóa; chưa test nâng cấp database.
+- Chưa tự mở app hoặc thử VI → EN sau cài, dành lượt đầu cho user test. T01/T13 IN_PROGRESS, G1 NOT_READY. Không commit/push.
+
+**Device feedback sau cài:** user xác nhận lần đổi VI → EN đã ổn, không còn nháy. Debug trace trên Pixel 9a ghi `activity_configuration` cho VI → EN và EN → VI, không có destroy/create MainActivity hoặc event relaunch mới trong lần thử. Đây là xác nhận lỗi locale riêng; T01/T13 còn tiêu chí nghiệm thu khác, G1 vẫn NOT_READY.
+
+## APK trước sửa mask relaunch (lịch sử)
+
+## APK tích lũy sau sửa locale và thêm debug trace — 22:43, 30/12/2026
+
+Theo yêu cầu user, build từ HEAD `b51a3fd` + working tree hiện tại. `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug` **BUILD SUCCESSFUL** (JDK 17; log `.tools/t01-t05-locale-debug-build.log`). Android/JVM **88/88 pass**, 0 skipped; lint **0 errors, 190 warnings**. Rust `buildRust` up-to-date, không chạy lại Rust tests trong lượt này.
+
+- APK: `android/app/build/outputs/apk/debug/app-debug.apk` — **67.773.507 byte**, SHA-256 `8e63de8589f2995bcf9e96ad089b72ef36ed5091931f28109559bedeb98fe339`.
+- Chữ ký APK v2 và `zipalign -c -P 16 4` pass; package `local.kinetra.dev`, version `0.1.0`/code 1, minSdk 26/targetSdk 36.
+- `adb -s 5A021JEBF09382 uninstall local.kinetra.dev` **Success**, sau đó `adb install` APK mới **Success**. `pm path` thấy package, `dumpsys package` ghi firstInstallTime **22:43:02**. Đây là cài mới, dữ liệu app cục bộ cũ đã bị xóa; không chứng minh nâng cấp database.
+- Đã bao gồm giữ đích Profile khi locale gây relaunch/remount và `DebugTrace` lưu log giới hạn dung lượng trong `noBackupFilesDir/debug-trace` theo account, có nút chia sẻ trên bản debug. **Chưa tự mở app hoặc test VI→EN trên UI** để user kiểm tra; chưa xác nhận hết chớp/reset. T01/T13 IN_PROGRESS, G1 NOT_READY. Không commit/push.
+
+## APK trước sửa locale (lịch sử)
+
+Theo yêu cầu user, build tích lũy từ HEAD `b51a3fd` + working tree hiện tại. `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug` **BUILD SUCCESSFUL** (JDK 17, Rust 1.88, NDK r27c, SDK 36). Lần thử `--offline` dừng ở dependency chưa cache; chạy có mạng resolve thành công. Vòng đầu lint nêu 2 lỗi, đã sửa kiểm tra quyền Fused Location ngay trước request và chuyển `windowLightNavigationBar` sang `values-v27`; vòng cuối pass. Log cuối: `.tools/t01-t05-final-build.log` (bị gitignore).
+
+- APK: `android/app/build/outputs/apk/debug/app-debug.apk` — **67.773.507 byte**, SHA-256 `fadffcdf7102a16481ae3ca17561a1ac1298dea5617cb2adf16d0316fd32b703`.
+- Debug signing v2 và `zipalign -c -P 16 4` pass; package `local.kinetra.dev`, version `0.1.0`/code 1, `minSdk 26`, `targetSdk 36`; Rust `arm64-v8a` và `x86_64` nằm trong APK.
+- Rust workspace **70/70 tests pass** (65 cũ + 4 wire + 1 offline offer). Android/JVM **88/88 pass**, 0 skipped, 21 suites. Lint **0 errors, 185 warnings**. Các warning còn cần review riêng, không được xem là nghiệm thu device.
+- `adb -s 5A021JEBF09382 install -r` **Success** trên Pixel 9a (Android API 37, ARM64). Máy không có package trước lúc cài nên đây là **cài mới**, chưa chứng minh nâng cấp dữ liệu cũ. `am start -W` MainActivity **Status: ok / COLD**, process còn sống và Activity ở foreground; không thấy AndroidRuntime fatal cho package trong log được kiểm tra. Chưa nghiệm thu GPS ngoài trời, account switch/login Firebase Google/Facebook thật, camera/media, offline map, quyền/IME, background/lockscreen hay session dài.
+- T02–T04 mới có draft contract, đề xuất migration và Rust wire envelope; **chưa có sync nhật ký hoặc owner migration thật trong APK**. T05 mới chuyển một rule offline offer qua FFI, chưa xong toàn bộ rà nghiệp vụ. G1 vẫn NOT_READY. Không commit/push.
+
+## Build trước đó (lịch sử)
+
 # Build tích lũy theo yêu cầu — 30/12/2026
 
 > Source sửa sau APK15:54: icon nút giữa navigation đã tách nền thành glyph alpha, nền theo surface thanh điều hướng; chưa compile/build.

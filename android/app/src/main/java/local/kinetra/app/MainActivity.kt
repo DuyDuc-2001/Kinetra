@@ -53,6 +53,8 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DebugTrace.record(this, "main_created", "restored" to (savedInstanceState != null),
+            "language" to AppLanguage.locale(this).language)
         initialRequestInFlight = savedInstanceState?.getBoolean("initialRequestInFlight") ?: false
         permissionsStepComplete = getSharedPreferences("installation", MODE_PRIVATE).getBoolean(INITIAL_PERMISSIONS_REQUESTED, false) && !initialRequestInFlight
         locationPromptHandled = savedInstanceState?.getBoolean("locationPromptHandled") ?: false
@@ -135,10 +137,15 @@ class MainActivity : local.kinetra.app.LocalizedActivity() {
         maybePromptLocation()
     }
     override fun onSaveInstanceState(outState: Bundle) {
+        DebugTrace.record(this, "main_saving_state", "language" to AppLanguage.locale(this).language)
         outState.putBoolean("initialRequestInFlight", initialRequestInFlight)
         outState.putBoolean("locationPromptHandled", locationPromptHandled)
         outState.putBoolean("locationPromptVisible", locationPromptVisible)
         super.onSaveInstanceState(outState)
+    }
+    override fun onDestroy() {
+        DebugTrace.record(this, "main_destroyed", "configuration" to isChangingConfigurations)
+        super.onDestroy()
     }
     private fun maybePromptLocation() {
         if (accounts.state.value.pendingSwitch || accounts.state.value.changingDiary) return

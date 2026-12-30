@@ -7,8 +7,16 @@ mod engine;
 mod journal;
 mod models;
 mod sharing;
+pub mod wire;
 pub use analytics::summarize_dashboard;
 pub use models::*;
+
+/// A resolved region is offered once a previous saved workout exists there.
+/// The platform owns the visit ledger and persists the one-time decision.
+#[uniffi::export]
+pub fn offline_region_offer_eligible(previous_saved_visits: u64, decision_recorded: bool) -> bool {
+    previous_saved_visits > 0 && !decision_recorded
+}
 
 use engine::State;
 use rusqlite::{params, Connection, OptionalExtension};

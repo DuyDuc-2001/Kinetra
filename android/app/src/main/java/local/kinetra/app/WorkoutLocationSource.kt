@@ -119,6 +119,13 @@ internal class WorkoutLocationSource(
 
     private fun subscribe() {
         if (!enabled) return
+        // Permission can be revoked after refresh() and before a retry registers.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            systemBlocked = true
+            cancelRequest()
+            report(SetupGpsStatus.PERMISSION_REQUIRED)
+            return
+        }
         val available = runCatching {
             GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
         }.getOrDefault(false)

@@ -28,7 +28,8 @@
         <meta-data android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled" android:value="false" />
         <activity android:name=".AccountRestartActivity" android:exported="false" android:process=":account_restart"
             android:theme="@android:style/Theme.NoDisplay" android:noHistory="true" android:excludeFromRecents="true" />
-        <activity android:name=".MainActivity" android:configChanges="locale|layoutDirection" android:exported="true">
+        <!-- First per-app locale selection on Pixel 9a reported 0x2104 (locale, layout direction, screen layout). -->
+        <activity android:name=".MainActivity" android:configChanges="locale|layoutDirection|screenLayout" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

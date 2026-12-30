@@ -39,6 +39,7 @@ internal fun KinetraAppScreen(
 ) {
     val state by repository.state.collectAsState()
     val actions = rememberCoroutineScope()
+    val context = LocalContext.current
     // Query one Rust summary off the GPS dispatcher; recomposition never resums the history.
     var dashboard by remember { mutableStateOf<DashboardSummary?>(null) }
     var summaryDay by remember { mutableStateOf(LocalDate.now()) }
@@ -52,12 +53,15 @@ internal fun KinetraAppScreen(
             catch (_: Exception) { summaryError = true }
         }
     }
-    val context = LocalContext.current
     val view = LocalView.current
     val settings = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
     var theme by rememberSaveable { mutableStateOf(settings.getString("theme", "system") ?: "system") }
     val dark = if (theme == "system") isSystemInDarkTheme() else theme == "dark"
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(LanguageNavigationReturn.take(context)) }
+    LaunchedEffect(tab) {
+        DebugTrace.record(context, "screen_tab", "tab" to tab)
+        if (tab != 4) LanguageNavigationReturn.clear(context)
+    }
     var sport by rememberSaveable { mutableStateOf(Sport.RUNNING) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var historyVisible by rememberSaveable { mutableStateOf(false) }
@@ -315,7 +319,13 @@ internal fun KinetraAppScreen(
                         onHistory = { showHistory() }, onFeature = { title ->
                             if (title == tr(R.string.ui_membership_74d02d)) membershipVisible = true else unavailable(title)
                         }, onAccount = { membershipVisible = true }, onLicenses = { licenses = true }, onNotifications = ::openNotifications,
-                        displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) })
+                        displayName = profileName.ifBlank { tr(R.string.ui_you_40ffd8) },
+                        onBeforeLanguageChange = {
+                            LanguageNavigationReturn.arm(context)
+                            DebugTrace.record(context, "screen_locale_switch", "tab" to tab)
+                        },
+                        onDebugTrace = { DebugTrace.share(context as ComponentActivity) },
+                        showDebugTrace = BuildConfig.DEBUG)
                 }
             }
         }

@@ -14,6 +14,7 @@ import org.json.JSONObject
 import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import uniffi.kinetra_core.offlineRegionOfferEligible
 
 internal data class OfflineMapOffer(val regionId: String, val name: String, val latitude: Double, val longitude: Double)
 
@@ -68,11 +69,11 @@ internal object OfflineVisits {
     @Synchronized fun offer(context: Context, session: String): OfflineMapOffer? {
         val value = read(context, session) ?: return null
         val region = value.optString("region").takeIf { it.isNotBlank() } ?: return null
-        if (prefs(context).contains("decision:$region")) return null
+        val decisionRecorded = prefs(context).contains("decision:$region")
         val previous = prefs(context).all.filterKeys { it.startsWith("session:") && it != "session:$session" }.values.count {
             runCatching { val item = JSONObject(it as String); item.optBoolean("saved") && item.optString("region") == region }.getOrDefault(false)
         }
-        if (previous == 0) return null
+        if (!offlineRegionOfferEligible(previous.toULong(), decisionRecorded)) return null
         return OfflineMapOffer(region, value.getString("name"), value.getDouble("latitude"), value.getDouble("longitude"))
     }
     @Synchronized fun decision(context: Context, region: String, decision: String) {

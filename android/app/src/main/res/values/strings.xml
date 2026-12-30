@@ -26,6 +26,7 @@
     <string name="ui_add_results_820e12">"+  Add results"</string>
     <string name="ui_add_results_fef45d">"+ Add results"</string>
     <string name="ui_0_1_development_build_78d21b">"0.1 · Development build"</string>
+    <string name="debug_trace_share">Share debug log</string>
     <string name="ui_last_7_days_294086">"Last 7 days"</string>
     <string name="ui_albums_and_the_photo_diary_require_a_trial_or_pr_78ba73">"Albums and the photo diary require a trial or Premium. Saved data stays on your device."</string>
     <string name="ui_album_files_ea96e7">"Album · %1$s"</string>

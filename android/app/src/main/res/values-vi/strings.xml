@@ -26,6 +26,7 @@
     <string name="ui_add_results_820e12">"+  Chèn kết quả"</string>
     <string name="ui_add_results_fef45d">"+ Chèn kết quả"</string>
     <string name="ui_0_1_development_build_78d21b">"0.1 · Bản phát triển"</string>
+    <string name="debug_trace_share">Chia sẻ nhật ký debug</string>
     <string name="ui_last_7_days_294086">"7 ngày qua"</string>
     <string name="ui_albums_and_the_photo_diary_require_a_trial_or_pr_78ba73">"Album và nhật ký ảnh cần dùng thử/Premium. Dữ liệu đã lưu vẫn được giữ trên thiết bị."</string>
     <string name="ui_album_files_ea96e7">"Album · %1$s"</string>

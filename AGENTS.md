@@ -4,6 +4,7 @@
 - Do not build APKs, run Gradle assemble/package tasks, or start a new build to verify each fix. Wait until the user explicitly asks to build the accumulated changes together.
 - Static checks and reading dependency/API documentation are allowed. Clearly mark changes that have not been compiled or tested.
 - Preserve existing user changes and the original Kinetra plan/design resources.
+- For every behavior change or bug fix, add useful debug events at the decision/error and relevant lifecycle boundaries. Debug builds must persist bounded logs in app-private, non-backed-up storage and offer a way to share them for diagnosis. Never log tokens, account identifiers, notes, coordinates, media content, or other private user data; release builds must not write diagnostic logs.
 
 # Execution plan and acceptance
 

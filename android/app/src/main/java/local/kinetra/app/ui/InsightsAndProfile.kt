@@ -75,14 +75,15 @@ import java.time.YearMonth
     avatarRevision: Long, onEditProfile: () -> Unit, onOfflineMaps: () -> Unit,
     audioEnabled: Boolean, onAudio: () -> Unit, onHistory: () -> Unit,
     onFeature: (String) -> Unit, onLicenses: () -> Unit, displayName: String = tr(R.string.ui_you_40ffd8),
-    onAccount: () -> Unit = {}, onNotifications: () -> Unit = {}, onBodyProfile: () -> Unit = {}) {
+    onAccount: () -> Unit = {}, onNotifications: () -> Unit = {}, onBodyProfile: () -> Unit = {},
+    onBeforeLanguageChange: () -> Unit = {}, onDebugTrace: () -> Unit = {}, showDebugTrace: Boolean = false) {
     val context = LocalContext.current
     // Follow the effective system language until the user toggles it explicitly.
     val language = AppLanguage.locale(context).language
     PageHeader(tr(R.string.ui_profile_b8a795)) {
         val nextLanguage = if (language == "vi") "en" else "vi"
         val languageLabel = "${tr(R.string.language_title)}: ${if (nextLanguage == "vi") "Tiếng Việt" else "English"}"
-        IconButton(onClick = { AppLanguage.set(context as android.app.Activity, nextLanguage) },
+        IconButton(onClick = { onBeforeLanguageChange(); AppLanguage.set(context as android.app.Activity, nextLanguage) },
             modifier = Modifier.size(48.dp).semantics { contentDescription = languageLabel }) {
             Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surface, CircleShape), contentAlignment = Alignment.Center) {
                 Text(if (language == "vi") "VI" else "EN",
@@ -115,7 +116,8 @@ import java.time.YearMonth
     } }
     Spacer(Modifier.height(14.dp))
     KCard { Column(Modifier.padding(horizontal = 15.dp)) {
-        SettingsRow(R.drawable.ic_file_text, tr(R.string.ui_ui_licences_1ffef2), onLicenses, divider = false)
+        SettingsRow(R.drawable.ic_file_text, tr(R.string.ui_ui_licences_1ffef2), onLicenses, divider = showDebugTrace)
+        if (showDebugTrace) SettingsRow(R.drawable.ic_file_text, tr(R.string.debug_trace_share), onDebugTrace, divider = false)
     } }
     Row(Modifier.fillMaxWidth().padding(top = 21.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Image(painterResource(R.drawable.official_logo), "Kinetra",
