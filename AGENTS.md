@@ -12,3 +12,5 @@
 - Keep `Kinetra_Plan.md` and original HTML/assets intact. Use the execution plan to track implementation and the product plan/design to preserve intended behavior.
 - Do not mark a task DONE from source changes, Kotlin parsing or host tests alone when its acceptance criteria require platform builds, real services or devices. Use CODE_READY/BLOCKED and identify the missing evidence.
 - For shared Android/iOS/wearable work, prioritize versioned core/data/sync contracts, ownership, idempotency, offline recovery and account isolation before adding platform-specific features. Shared Rust does not itself imply data synchronization.
+
+- Keep section 0 of `KINETRA_EXECUTION_PLAN.md` current: source progress is separate from final acceptance. Only tick a task when DONE; only declare RELEASE_READY when all release gates pass. Never silently defer iOS/wearable/sync or other mandatory tasks to make the checklist complete. Record user-approved release scope changes explicitly.

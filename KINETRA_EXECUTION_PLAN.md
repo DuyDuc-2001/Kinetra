@@ -1,8 +1,81 @@
 # Kinetra — kế hoạch thực thi và nghiệm thu
 
-**Phiên bản 1 · 29/12/2026 · baseline source `d1bce68` trên main**
+**Phiên bản 2 · cập nhật 30/12/2026 · baseline code `d1bce68` · README đã ở main qua `5d67d3d`**
 
 Đây là backlog và quy trình làm việc chính cho các lượt tiếp theo. Mục tiêu: hoàn thiện Android hiện có, chuẩn bị đúng nền tảng Rust dùng chung và đồng bộ với iOS/wearable, rồi nghiệm thu trước phát hành. Không coi việc dùng cùng Rust là đã có đồng bộ dữ liệu.
+
+## 0. Bảng công việc và điều kiện release
+
+**Trạng thái hiện tại: NOT_READY — chưa đủ điều kiện release.**
+
+Theo yêu cầu user ngày 30/12/2026, file này là checklist nghiệm thu cuối cùng: hoàn tất các mục bắt buộc trong file thì mới chuyển sang phát hành. Đây là một backlog duy nhất; không tạo thêm danh sách độc lập có trạng thái khác.
+
+### 0.1 Những gì đã làm được
+
+Bảng này ghi phần đã có source hoặc bằng chứng cục bộ. Nó **không** thay thế checkbox nghiệm thu ở mục 0.2.
+
+| Đã làm | Bằng chứng / giới hạn hiện tại | Task nghiệm thu |
+|---|---|---|
+| Lõi Rust ghi buổi tập, GPS/metrics/split, lưu SQLite và recovery | Có host tests; chưa đủ trace thực địa/Android ABI cho source mới | T01, T14 |
+| Tổng hợp Home/Thống kê/Calendar/widget và quy tắc timezone chung trong Rust | Có API/model và test analytics; Android nối API chưa compile | T01, T05, T13 |
+| Camera/video, Calendar/album, Story/Share/Recap/widget | Có source và các bản build trước; phải chạy lại toàn luồng trên source hiện tại | T13 |
+| Map online/sáng-tối, preview GPS, ảnh tuyến lưu và quản lý vùng offline nhỏ | Có source; chưa nghiệm thu đầy đủ native offline trên thiết bị | T13, T15 |
+| VI/EN, avatar/tên, một nút Start, switch giọng và các sửa UI đã review | Có source; còn xác nhận layout/locale/IME trên thiết bị | T13 |
+| Google/Facebook sign-in/link/re-auth, namespace account, guest adoption và chuyển tiến trình | Có source; 5 routing tests đã viết nhưng chưa chạy; chưa login thật | T01, T10, T12 |
+| Trial server và authoritative trial trong Rust | Có test; identity thật và reinstall/cross-device chưa nghiệm thu | T03, T10, T11 |
+| Play Billing cho 5 SKU, verify/ack/restore, đổi gói và xử lý payment states | Có source/test backend; chưa sandbox thực hoặc cấu hình Play | T10, T11 |
+| Family 4 người, lời mời/rời/giải thể và account deletion/retry/fence | Có source/test; mất response xóa và cleanup client còn phải giải quyết/kiểm chứng end-to-end | T12 |
+| Test cục bộ | 55 Rust host tests; 36 backend tests ở chế độ double và 37/37 khi chạy Firestore emulator. Auth/Play là mock | T01, T10–T15; không phải chứng cứ SDK thật |
+| Inventory và privacy/terms bản nháp | Có danh mục source/lockfile và draft VI/EN; chưa resolve/duyệt release | T18 |
+| README giới thiệu sản phẩm; hướng dẫn kỹ thuật và bản lưu riêng | Đã kiểm tra link/ảnh, có trong commit `5d67d3d` | T21 DONE |
+| Backlog/cách làm/tiêu chí nghiệm thu | File này + AGENTS.md; phải tiếp tục cập nhật mỗi lượt | T20 đang BLOCKED |
+
+Chưa có: workout sync/outbox/inbox/conflict engine, canonical identity xuyên thiết bị, client iOS/wearable đã kiểm thử, StoreKit hoặc dịch vụ thương mại production đã nghiệm thu. `syncAccount` không phải sync nhật ký. Đã viết code không được diễn đạt thành các phần này đã chạy thật.
+
+### 0.2 Checklist nghiệm thu — chỉ tick khi DONE
+
+Cột “đã có” mô tả tiến độ, cột “còn thiếu” là phần phải hoàn thành. Các tiêu chí chi tiết ở mục 5 vẫn bắt buộc.
+
+| Xong | ID | Công việc | Trạng thái | Đã có / còn thiếu trước DONE |
+|---|---|---|---|---|
+| [ ] | T01 | Baseline Android | CODE_READY | Source/static checks; còn compile, binding/native ABI, Kotlin/Compose/routing tests và upgrade data |
+| [ ] | T02 | Contract core/đa nền tảng | TODO | Còn mapping model/API, quy tắc dữ liệu và quyết định kiến trúc có test vectors |
+| [ ] | T03 | Canonical identity/migration | TODO | Có namespace Android; chưa owner mapping xuyên thiết bị và migration được kiểm chứng |
+| [ ] | T04 | Wire models/versioning | TODO | Có model cục bộ; chưa protocol versioned và conformance vectors |
+| [ ] | T05 | Nghiệp vụ dùng chung Rust | IN_PROGRESS | Analytics/Calendar đã chuyển; còn logic trùng và hồi quy adapter |
+| [ ] | T06 | Outbox/inbox offline | TODO | Chưa có engine bền vững/dedupe/ack/cursor/replay |
+| [ ] | T07 | Backend sync nhật ký | TODO | Backend commerce đã có; chưa API sync/paging/owner rules/hội tụ hai client |
+| [ ] | T08 | Media sync có lựa chọn | TODO | Media local đã có; còn chốt phạm vi/quota và resume/consent/cloud blob lifecycle |
+| [ ] | T09 | Conflict/xóa đa thiết bị | TODO | Chưa quy tắc conflict/tombstone/watermark/full-resync được kiểm thử |
+| [ ] | T10 | Cấu hình dịch vụ thật | BLOCKED | Chờ tài khoản, cấu hình, quyền từ chủ app; chưa test provider/store thật |
+| [ ] | T11 | Trial/billing/quyền | CODE_READY | Source/backend tests; còn sandbox 5 gói, vòng đời và quyền đa client |
+| [ ] | T12 | Account/Family/deletion | CODE_READY | Source/emulator tests; còn namespace/SDK/process/deletion end-to-end và chính sách Lifetime |
+| [ ] | T13 | UI/toàn bộ luồng Android | CODE_READY | Source có; còn hồi quy UI, media, quyền và SDK trên build mới |
+| [ ] | T14 | GPS/recovery thực địa | IN_PROGRESS | Core replay pass; còn trace 3 môn, tắt màn hình, mất tín hiệu/process và đo sai số |
+| [ ] | T15 | Offline map | CODE_READY | Vùng nhỏ có source; còn airplane mode/resume/quota/native namespace trên thiết bị |
+| [ ] | T16 | Wearable vertical slice | TODO | Chưa chọn/kiểm thử client đồng hồ thật và session ownership giữa thiết bị |
+| [ ] | T17 | iOS/Swift/StoreKit | TODO | Chưa Swift bindings/client/Xcode/device/store adapter được nghiệm thu |
+| [ ] | T18 | Privacy/Lifetime/licenses | CODE_READY | Draft/source inventory có; còn quyết định chủ app, URL và SBOM/notices đã duyệt |
+| [ ] | T19 | Benchmark/vận hành | TODO | Còn đo Android, giám sát/cost/backup/runbook và kiểm chứng production thích hợp |
+| [ ] | T20 | Release candidate/nghiệm thu cuối | BLOCKED | Chờ toàn bộ cổng dưới đây và chủ app duyệt bản phát hành |
+| [x] | T21 | README/tài liệu phát triển | DONE | Đã tách trang sản phẩm và kỹ thuật; kiểm tra links/assets, commit `5d67d3d` |
+
+**Tổng tại 30/12/2026:** 1 DONE, 6 CODE_READY, 2 IN_PROGRESS, 10 TODO, 2 BLOCKED. Đây là số task đã nghiệm thu, **không phải phần trăm code đã triển khai**.
+
+### 0.3 Cổng hoàn tất file = sẵn sàng phát hành
+
+- [ ] **R1 — Phạm vi rõ:** các quyết định D01–D08 có kết luận, người chốt và phạm vi áp dụng; không còn placeholder hoặc quyết định sản phẩm bị tự suy diễn.
+- [ ] **R2 — Triển khai và nghiệm thu:** T01–T19 và T21 đều DONE với bằng chứng theo task, không dùng CODE_READY/skip/mock để thay bước bắt buộc.
+- [ ] **R3 — Đa nền tảng:** contract/identity/sync/conflict đạt; Android–iOS và phone–wearable thuộc phạm vi đã chốt được kiểm thử thật theo T16/T17. Không quảng bá thêm hãng/OS ngoài thiết bị đã nghiệm thu.
+- [ ] **R4 — Chất lượng và riêng tư:** không còn lỗi P0/P1 đã biết về mất phiên/dữ liệu, lộ account, ghi sai giao dịch hoặc xóa/khôi phục sai; regression, migration và benchmark gắn với release candidate hiện tại.
+- [ ] **R5 — Dịch vụ/pháp lý/store:** môi trường phát hành đã cấu hình và kiểm chứng, quyền/chi phí được chủ app đồng ý, policy/terms/URLs/license/notices đạt T18, billing sandbox/RTDN/deletion jobs và monitoring đạt.
+- [ ] **R6 — Bản bàn giao:** T20 DONE; có source SHA, version, schema/protocol, artifact hash, signing/app IDs, báo cáo và duyệt phát hành của chủ app. Build/upload/publish theo quyền user cấp, không thực hiện chỉ vì đã tick bảng.
+
+Chỉ đổi dòng đầu mục 0 thành **RELEASE_READY** khi R1–R6 đều đạt. Nếu một bằng chứng mất hiệu lực do sửa code hoặc thay cấu hình, mở lại task/cổng tương ứng.
+
+**Không tự thu hẹp “hoàn tất file”:** T16/T17 không được bỏ qua chỉ vì plan gốc từng đặt sau V1. Nếu user muốn Android V1 ra trước, phải ghi rõ quyết định đổi phạm vi và danh sách chuyển sang đợt sau, duyệt checklist của riêng Android V1; không gọi toàn bộ file hiện tại đã xong. Tương tự, media cloud/gói tỉnh-thành chỉ thay phạm vi qua quyết định được ghi nhận, không tự gắn DONE vì chưa làm.
+
+Checklist hoàn tất là cổng bàn giao release; thao tác store thực tế vẫn cần tài khoản/quyền và bản duyệt rõ. Không tự kích hoạt build trong lúc các cổng còn mở.
 
 ## 1. Quy tắc bắt buộc khi làm việc
 
@@ -61,8 +134,8 @@ Baseline chỉ là tình trạng ban đầu của kế hoạch, không đánh d�
 2. **Khi user yêu cầu build:** hoàn tất T01 và T13; sửa các lỗi compile/integration trước khi triển khai migration lên dữ liệu thật.
 3. **Sau khi contract được chốt:** T06–T09, test mô phỏng/emulator trước, không cần deploy để viết engine đồng bộ.
 4. **Khi user cấp cấu hình/quyền:** T10–T12 và phần service thật của T06/T07; nghiệm thu sandbox trước production.
-5. **Client nền tảng:** T16/T17 chạy vertical slice dùng cùng contract; app iOS/Wear/Watch hoàn chỉnh vẫn là mốc sau V1 Android trừ khi user ưu tiên lại. Không đợi viết xong các app đó mới thiết kế contract.
-6. **Phát hành Android:** T18–T20. Không gọi V1 release-ready khi còn cổng bắt buộc của Android chưa đạt. Không tuyên bố sync-ready trước T06–T09 và ít nhất một ca hai client được nghiệm thu.
+5. **Client nền tảng:** T16/T17 chạy vertical slice dùng cùng contract. Plan sản phẩm gốc là Android-first, nhưng yêu cầu 30/12 dùng checklist hoàn tất trước release: không tự bỏ các client này khỏi bảng nghiệm thu. Nếu muốn phát Android sớm hơn, xử lý quyết định phạm vi D07 trước.
+6. **Phát hành:** hoàn tất T18/T19 rồi T20 theo R1–R6 ở mục 0.3. Không gọi sync-ready chỉ từ mô phỏng, hoặc gọi toàn bộ kế hoạch release-ready khi còn task bắt buộc chưa DONE.
 
 ### Điều kiện để nói “đã sync đa thiết bị”
 
@@ -229,7 +302,7 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 **P0 cho phát hành · BLOCKED bởi các cổng bắt buộc chưa hoàn tất.**
 
 - Cách làm: tổng hợp phiên bản schema/FFI/protocol/min-supported-client, app version/signing, checklist permissions/store/brand/license/privacy, internal/closed beta và xử lý lỗi. Bám quy tắc store tại thời điểm gửi.
-- Xong khi: Android gates T01/T10–T15/T18/T19 đạt theo phạm vi V1, không còn lỗi mất dữ liệu/lộ account/P0/P1; chủ app duyệt release rõ ràng. Nếu sync được quảng bá thì T03/T04/T06/T07/T09 và client được quảng bá T16/T17 phải đạt, không chỉ CODE_READY.
+- Xong khi: T01–T19 và T21 đều DONE theo phạm vi hiện tại, D01–D08 đã chốt và các cổng R1–R5 đạt; không còn lỗi mất dữ liệu/lộ account/P0/P1. Có release candidate/bằng chứng và chủ app duyệt release rõ ràng để hoàn tất R6. Nếu user đổi sang đợt Android V1 riêng, ghi lại danh sách task được chuyển kỳ và checklist đã duyệt trước khi nghiệm thu; không tự bỏ task iOS/wear/sync.
 - Artifact/build/publish: chỉ theo yêu cầu user. Ghi hash, app ID, version, signing fingerprint, commit, môi trường và báo cáo. Không tự upload hoặc thu phí thật.
 
 ### T21 — README giới thiệu sản phẩm và tài liệu phát triển
@@ -238,7 +311,7 @@ Cùng tài khoản, hai client độc lập có thể ghi offline, truyền lạ
 
 - Cách làm: viết README tập trung giới thiệu Kinetra, trải nghiệm/tính năng và ảnh minh họa có ghi rõ dữ liệu mẫu; chuyển hướng dẫn kỹ thuật sang `docs/DEVELOPMENT.md`, lưu nội dung README cũ ở `docs/archive/README_DEVELOPMENT_2026-12-29.md` và sửa đường dẫn tương đối.
 - Xong khi: trang chính không còn log build/test hoặc ghi chú review; phân biệt Android đang phát triển với roadmap iOS/wearable/sync; tài liệu kỹ thuật và nội dung cũ vẫn tìm được, các liên kết/ảnh nội bộ tồn tại. Không thay source, tài nguyên gốc hoặc chạy build.
-- Bằng chứng: kiểm tra Markdown/local paths và `git diff --check`; không chạy test app vì chỉ sửa tài liệu. Chưa commit/push trong lượt biên tập này do user chưa yêu cầu push. Task kế tiếp về kỹ thuật vẫn là T02/rá soát T01.
+- Bằng chứng: kiểm tra Markdown/local paths và `git diff --check`; không chạy test app vì chỉ sửa tài liệu. README và tài liệu đã có trên main ở commit `5d67d3d`. Task kế tiếp về kỹ thuật vẫn là T02/rá soát T01.
 
 ## 6. Mẫu ghi tiến độ/bằng chứng cho từng lượt
 
@@ -270,7 +343,8 @@ Mỗi lỗi mới thêm vào task tương ứng với bước tái hiện, mong 
 | D04 | Firebase/Meta/Play account, app ID/key/SKU/deploy quyền | Giữ T10 BLOCKED; tiếp tục core và emulator. Không đổi production ID/key/SKU đã phát hành khi không được yêu cầu. |
 | D05 | macOS/Xcode, iPhone/watch và Android tham chiếu | Làm source/host conformance trước; ghi test thực chưa chạy. |
 | D06 | Operator/contact/market/age, Lifetime sau xóa, retention và pháp lý | Giữ draft, không publish placeholder hoặc coi đây là ý kiến pháp lý đã duyệt. |
-| D07 | Thứ tự phát hành sync/iOS/wear sau nền tảng chung | Giữ Android-first từ plan gốc, chuẩn bị core sync ngay; đổi thứ tự khi user chỉ định. |
+| D07 | Phạm vi và thứ tự phát hành | Yêu cầu 30/12 là hoàn tất checklist trước release. Giữ tất cả task là bắt buộc cho hoàn tất file; chỉ tách Android V1 sớm khi user duyệt phạm vi mới rõ ràng. |
+| D08 | Apple Developer/App Store Connect, signing/StoreKit sandbox và quyền phát hành iOS | Chuẩn bị adapter/test contract cục bộ; không tạo account trả phí/ký/phát hành khi chưa có cấu hình và quyền chủ app. |
 
 Chỉ hỏi user thông tin thực sự chặn bước kế tiếp; không yêu cầu cung cấp mật khẩu, OTP hay thông tin thẻ. Quyết định kỹ thuật thuận nghịch trong phạm vi task có thể tự làm và ghi lại.
 
@@ -280,3 +354,4 @@ Chỉ hỏi user thông tin thực sự chặn bước kế tiếp; không yêu 
 |---|---|---|
 | 29/12/2026 | Lập v1 sau review kiến trúc, baseline `d1bce68`. Ghi rõ core reuse khác data sync; ưu tiên hợp đồng và identity trước cloud/wear/iOS. | Chỉ thay tài liệu/chỉ dẫn, không build/deploy. Lượt tiếp theo: T02 và phần rà source T01; các build/service vẫn chờ điều kiện nêu trên. |
 | 29/12/2026 | T21 DONE: README thành trang giới thiệu sản phẩm; tài liệu kỹ thuật chuyển sang DEVELOPMENT, có bản lưu lịch sử. Đây là đổi phạm vi theo yêu cầu user, không thay thứ tự core/sync. | Kiểm tra link/ảnh nội bộ và diff; không build/deploy. Chưa commit/push. Tiếp theo T02 và phần rà T01. |
+| 30/12/2026 | T20 vẫn BLOCKED: bổ sung bảng đã làm/chưa làm cho T01–T21, thống kê trạng thái và cổng R1–R6. D07 ghi rõ không tự bỏ task khỏi điều kiện hoàn tất; thêm D08 cho phát hành iOS. T21 xác nhận đã ở main qua `5d67d3d`. | Chỉ thay tài liệu/chỉ dẫn; kiểm tra task IDs/status/count/checklist/links và diff. Không build/deploy. User đã yêu cầu push main. Tiếp theo T02 và phần rà T01. |
